@@ -1,0 +1,16 @@
+# 仅用于受控颜色标记场景；无目标坐标或实体 ID。
+min_component_pixels: 60
+min_depth_pixels: 30
+min_depth_m: 0.1
+max_depth_m: 8.0
+min_saturation: 130
+min_value: 50
+# 受控任务的形状先验：低矮地面标记；不是目标真值坐标。
+marker_height_range_m: [0.05, 0.65]
+colors:
+  red: [[0, 10], [170, 179]]
+  blue: [[100, 130]]
+  green: [[45, 85]]
+approach:
+  standoff_m: 0.65
+  robot_radius_m: 0.22

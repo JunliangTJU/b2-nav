@@ -1,0 +1,22 @@
+cff-version: 1.2.0
+title: "B2-Nav: Brain-Cerebellum Collaborative Vision-Language Navigation in Unknown Dynamic Environments"
+message: "If this repository supports your research, please cite it using this file."
+type: software
+version: "0.3.4"
+date-released: "2026-12-26"
+url: "https://github.com/JunliangTJU/b2-nav"
+repository-code: "https://github.com/JunliangTJU/b2-nav"
+license: MIT
+authors:
+  - name: "JetBot VLN Project Authors"
+keywords:
+  - visual-language navigation
+  - embodied AI
+  - Isaac Sim
+  - ROS 2
+  - Nav2
+  - reinforcement learning
+abstract: >-
+  A reproducible research implementation of B2-Nav for a JetBot in unknown
+  and dynamic environments, combining a vision-language
+  planning module with a reinforcement-learning local controller.

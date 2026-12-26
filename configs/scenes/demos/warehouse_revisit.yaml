@@ -1,0 +1,71 @@
+# P1 叉车驶离原车的复访场景。所有位置以米计，朝向以度计。
+scene:
+  id: warehouse_revisit
+  asset_scene: warehouse_nav
+  floor_z: 0.0
+  spawn: [2.62, 1.52, 0.05]
+  initial_yaw_deg: 78
+  overview_eye: [4.1, 0.9, 6.7]
+  overview_target: [4.1, 6.9, 0.35]
+  unknown_as_obstacle: true
+  map: outputs/maps/warehouse_revisit.yaml
+  camera_mount: {translate: [0.115, 0, 0.65], pitch_deg: -20}
+active_search:
+  region: [0.75, 7.85, 0.15, 12.0]
+  max_observations: 12
+  max_sim_seconds: 360
+  travel_radius_m: 6.0
+  sample_step_m: 0.75
+forklift_crossing:
+  mode: revisit
+  asset: /Isaac/Props/Forklift/forklift.usd
+  size: [1.957, 0.680, 1.207]
+  waypoints: [[6.42, 6.75], [1.81, 6.75]]
+  speed_mps: 0.58
+  # 仅 --moving-pass。首段进入对侧泊位前减速，返程和末段保持巡航。
+  moving_pass:
+    cruise_mps: 0.36
+    approach_mps: 0.11
+    approach_fraction: 0.5
+  initial_delay_s: 0.0
+  trigger_step: 2
+  min_travel_m: 0.35
+  trigger_zone: [3.05, 4.3, 7.85, 5.85]
+racks:
+  - {id: separator, center: [4.55, 9.70], length: 3.70, width: 1.05, height: 2.40, yaw_deg: 90}
+warehouse_props:
+  - {id: east_cart, category: dolly, asset: &cart /Isaac/Props/Dolly/dolly.usd, position: [6.58, 5.06, 0], size_m: &cart_size [0.80, 1.15, 0.85], yaw_deg: 0, wheel_trim_srgb: [0.75, 0.76, 0.78]}
+  - {id: west_cart, category: dolly, asset: *cart, position: [1.55, 5.36, 0], size_m: *cart_size, yaw_deg: 0, wheel_trim_srgb: [0.21, 0.24, 0.27]}
+  - {id: west_bin, category: bin, asset: &bin /Isaac/Props/KLT_Bin/small_KLT.usd, position: [1.82, 10.32, 0], size_m: &bin_size [0.64, 0.45, 0.32], yaw_deg: 6}
+  - {id: stack_bottom, category: bin, asset: *bin, position: [3.43, 10.95, 0], size_m: *bin_size}
+  - {id: stack_top, category: bin, asset: *bin, position: [3.43, 10.95, 0.32], size_m: *bin_size}
+  # 入口堆垛处于东侧车和出生相机之间，向北绕过后两车均可见。
+  - {id: cargo_base, category: pallet, asset: &pallet /Isaac/Props/Pallet/pallet.usd, position: [4.88, 3.35, 0], size_m: [2.0, 1.30, 0.16]}
+  - {id: cargo_l, category: carton, asset: &a /NVIDIA/Assets/ArchVis/Industrial/Containers/Cardboard/Cardbox_A1.usd, position: [4.39, 3.35, 0.16], size_m: [0.92, 1.19, 0.78]}
+  - {id: cargo_r, category: carton, asset: &b /NVIDIA/Assets/ArchVis/Industrial/Containers/Cardboard/Cardbox_B1.usd, position: [5.37, 3.35, 0.16], size_m: [0.95, 1.19, 0.70]}
+  - {id: cargo_l_top, category: carton, asset: &c /NVIDIA/Assets/ArchVis/Industrial/Containers/Cardboard/Cardbox_C2.usd, position: [4.39, 3.30, 0.94], size_m: [0.78, 0.92, 0.60]}
+  - {id: cargo_r_top, category: carton, asset: *a, position: [5.37, 3.42, 0.86], size_m: [0.83, 0.91, 0.55]}
+  - {id: stock_1, category: carton, asset: *c, position: [4.55, 8.61, 0], size_m: [0.96, 1.07, 0.90]}
+  - {id: stock_2, category: carton, asset: *b, position: [4.55, 9.70, 0], size_m: [0.96, 1.06, 0.90]}
+  - {id: stock_3, category: carton, asset: *a, position: [4.55, 10.79, 0], size_m: [0.96, 1.06, 0.90]}
+  - {id: shelf_1, category: carton, asset: *b, position: [4.55, 8.73, 1.226], size_m: [0.78, 0.90, 0.55]}
+  - {id: shelf_2, category: carton, asset: *a, position: [4.55, 9.68, 1.226], size_m: [0.76, 0.85, 0.62]}
+  - {id: shelf_3, category: carton, asset: *c, position: [4.55, 10.73, 1.226], size_m: [0.73, 0.90, 0.71]}
+  - {id: spare_pallet, category: pallet, asset: *pallet, position: [6.89, 9.99, 0], size_m: [1.10, 1.04, 0.16]}
+  - {id: spare_load, category: carton, asset: *a, position: [6.89, 9.99, 0.16], size_m: [0.89, 0.91, 0.73]}
+floor_markings:
+  - {center: [4.12, 6.15, 0.004], size: [7.30, 0.055, 0.006]}
+  - {center: [4.12, 7.35, 0.004], size: [7.30, 0.055, 0.006]}
+  - {center: [5.97, 5.06, 0.004], size: [0.05, 1.54, 0.006]}
+  - {center: [2.18, 5.36, 0.004], size: [0.05, 1.45, 0.006]}
+# 离线验收参考点不参与导航。views 依次给出车体 x、y、朝向。
+validation:
+  stations: [[5.47, 4.93], [2.08, 9.39], [5.47, 4.93]]
+  revisit_target_id: east_cart
+  views:
+    entrance: [2.62, 1.52, 78]
+    first: [3.62, 4.68, 19]
+    waiting: [4.25, 5.52, 90]
+    second: [2.71, 8.14, 94]
+    changed: [4.16, 4.63, 150]
+    return: [3.62, 4.68, 19]

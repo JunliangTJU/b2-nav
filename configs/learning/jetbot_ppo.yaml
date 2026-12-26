@@ -1,0 +1,37 @@
+# Isaac Lab 2.0.2 / Isaac Sim 4.5 / RSL-RL 2.1.1, no VLM or camera during training.
+environment:
+  num_envs: 64
+  episode_length_s: 25.0
+  arena_half: 2.5
+  box_half: 0.30
+  goal_tolerance: 0.25
+  difficulty: curriculum
+  # Iterations count from the original run, including checkpoint resumes.
+  curriculum_easy_iterations: 200
+  curriculum_mixed_iterations: 700
+runner:
+  num_steps_per_env: 32
+  max_iterations: 2000
+  save_interval: 100
+  empirical_normalization: false
+  logger: tensorboard
+  policy:
+    class_name: ActorCritic
+    init_noise_std: 0.6
+    actor_hidden_dims: [128, 128]
+    critic_hidden_dims: [128, 128]
+    activation: elu
+  algorithm:
+    class_name: PPO
+    value_loss_coef: 1.0
+    use_clipped_value_loss: true
+    clip_param: 0.2
+    entropy_coef: 0.005
+    num_learning_epochs: 4
+    num_mini_batches: 4
+    learning_rate: 0.0003
+    schedule: adaptive
+    gamma: 0.99
+    lam: 0.95
+    desired_kl: 0.01
+    max_grad_norm: 1.0

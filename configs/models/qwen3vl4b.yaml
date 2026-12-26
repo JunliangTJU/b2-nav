@@ -1,0 +1,32 @@
+model:
+  id: Qwen/Qwen3-VL-4B-Instruct
+  provider: ModelScope
+  source_url: https://modelscope.cn/models/Qwen/Qwen3-VL-4B-Instruct
+  local_dir: models/Qwen3-VL-4B-Instruct  # 相对工程根目录
+  format: safetensors
+  dtype: bfloat16
+  status: single_step_language_navigation_verified
+  verified_at: "2026-11-11"
+  file_count: 15
+  weight_shards: 2
+  tensor_count: 713
+  download_manifest: models/Qwen3-VL-4B-Instruct/download_manifest.json
+  source_file_metadata: models/Qwen3-VL-4B-Instruct/source_repo_files.json
+  verification: all_remote_sizes_and_sha256_and_safetensors_index_passed
+  inference_tested: true
+  serving_endpoint: null
+
+  environment: .venv-vlm
+  transformers: "4.57.6"
+  torch: "2.8.0+cu128"
+  attention_backend: sdpa
+  inference_check: outputs/runs/vlm/environment_check.json
+  simulation_coexistence_tested: true
+
+  coexistence_scope: stationary_warehouse_rgbd_rtx_lidar_no_nav2
+  coexistence_report: outputs/runs/vlm/coexistence_grounding/result.json
+  grounding_report: outputs/runs/vlm/coexistence_grounding/grounding_evaluation.json
+
+  language_navigation_entry: scripts/run_language_navigation.py
+  language_navigation_scope: single_color_box_approach_and_stop
+  language_navigation_report: outputs/runs/navigation/language_acceptance_summary.json

@@ -1,0 +1,84 @@
+# P1 环路。进入仓库时面向 +Y，+X 为右侧。两排货架间保留叉车作业口。
+scene:
+  id: warehouse_detour
+  asset_scene: warehouse_nav
+  floor_z: 0.0
+  spawn: [3.90, 0.14, 0.05]
+  initial_yaw_deg: 90
+  overview_eye: [4.15, 0.0, 8.85]
+  overview_target: [4.15, 6.80, 0.25]
+  unknown_as_obstacle: true
+  map: outputs/maps/warehouse_detour.yaml
+  camera_mount: {translate: [0.115, 0, 0.65], pitch_deg: -20}
+active_search:
+  region: [0.75, 7.85, 0.0, 12.0]
+  max_observations: 12
+  max_sim_seconds: 360
+  travel_radius_m: 6.0
+  sample_step_m: 0.75
+forklift_crossing:
+  mode: detour
+  asset: /Isaac/Props/Forklift/forklift.usd
+  size: [1.957, 0.680, 1.207]
+  waypoints: [[6.56, 7.00], [4.44, 7.00]]
+  speed_mps: 0.62
+  initial_delay_s: 0.0
+  trigger_step: 2
+  min_travel_m: 0.30
+  trigger_zone: [3.25, 2.64, 6.95, 4.48]
+  side_zone: [0.0, 6.24, 2.40, 7.80]
+  release_zone: [0.64, 9.52, 3.42, 12.05]
+racks:
+  - {id: center_rack, center: [2.75, 7.00], length: 4.35, width: 1.05, height: 2.40, yaw_deg: 90}
+  - {id: bay_south, center: [6.09, 5.57], length: 1.78, width: 1.06, height: 2.40, yaw_deg: 90}
+  - {id: bay_north, center: [6.09, 8.43], length: 1.78, width: 1.06, height: 2.40, yaw_deg: 90}
+warehouse_props:
+  - {id: dispatch_right, category: pallet, asset: &pallet /Isaac/Props/Pallet/pallet.usd, position: [5.75, 2.49, 0], size_m: &ps [1.19, 0.98, 0.16]}
+  - {id: dispatch_left, category: pallet, asset: *pallet, position: [2.05, 2.49, 0], size_m: *ps}
+  - {id: carton_1, category: carton, asset: &a /NVIDIA/Assets/ArchVis/Industrial/Containers/Cardboard/Cardbox_A1.usd, position: [5.45, 2.26, 0.16], size_m: [0.51, 0.42, 0.50]}
+  - {id: carton_2, category: carton, asset: &b /NVIDIA/Assets/ArchVis/Industrial/Containers/Cardboard/Cardbox_B1.usd, position: [6.04, 2.26, 0.16], size_m: [0.52, 0.42, 0.45]}
+  - {id: carton_3, category: carton, asset: &c /NVIDIA/Assets/ArchVis/Industrial/Containers/Cardboard/Cardbox_C2.usd, position: [5.75, 2.70, 0.16], size_m: [0.81, 0.40, 0.63]}
+  - {id: carton_4, category: carton, asset: *a, position: [5.75, 2.70, 0.79], size_m: [0.58, 0.33, 0.39]}
+  - {id: stack_bottom, category: bin, asset: &bin /Isaac/Props/KLT_Bin/small_KLT.usd, position: [4.49, 10.99, 0], size_m: &bs [0.66, 0.46, 0.33]}
+  - {id: stack_top, category: bin, asset: *bin, position: [4.49, 10.99, 0.33], size_m: *bs}
+  - {id: single_bin, category: bin, asset: *bin, position: [6.17, 11.02, 0], size_m: *bs}
+  # 远端的原仓库也有一车紫箱，用纸箱堆隔开，避免投影与双箱重合。
+  - {id: receiving_base, category: pallet, asset: *pallet, position: [4.51, 12.04, 0], size_m: [2.06, 0.92, 0.16]}
+  - {id: receiving_l, category: carton, asset: *b, position: [4.02, 12.04, 0.16], size_m: [0.96, 0.86, 0.87]}
+  - {id: receiving_r, category: carton, asset: *c, position: [5.00, 12.04, 0.16], size_m: [0.96, 0.86, 0.87]}
+  - {id: receiving_top, category: carton, asset: *a, position: [4.51, 12.04, 1.03], size_m: [1.48, 0.74, 0.53]}
+  - {id: center_goods_1, category: carton, asset: *a, position: [2.75, 5.56, 0], size_m: [0.97, 1.10, 0.90]}
+  - {id: center_goods_2, category: carton, asset: *c, position: [2.75, 7.00, 0], size_m: [0.97, 1.67, 0.90]}
+  - {id: center_goods_3, category: carton, asset: *b, position: [2.75, 8.44, 0], size_m: [0.97, 1.10, 0.90]}
+  - {id: center_stock_1, category: carton, asset: *b, position: [2.75, 5.66, 1.226], size_m: [0.73, 1.04, 0.62]}
+  - {id: center_stock_2, category: carton, asset: *a, position: [2.75, 7.00, 1.226], size_m: [0.78, 1.20, 0.54]}
+  - {id: center_stock_3, category: carton, asset: *c, position: [2.75, 8.38, 1.226], size_m: [0.75, 1.00, 0.66]}
+  - {id: bay_south_base, category: carton, asset: *b, position: [6.09, 5.57, 0], size_m: &base [0.99, 1.47, 0.90]}
+  - {id: bay_north_base, category: carton, asset: *a, position: [6.09, 8.43, 0], size_m: *base}
+  - {id: bay_south_stock, category: carton, asset: *c, position: [6.09, 5.57, 1.226], size_m: [0.75, 1.26, 0.66]}
+  - {id: bay_north_stock, category: carton, asset: *b, position: [6.09, 8.43, 1.226], size_m: [0.75, 1.18, 0.56]}
+  - {id: stock_east_1, category: pallet, asset: *pallet, position: [7.21, 5.57, 0], size_m: &bay_pallet [1.08, 1.75, 0.16]}
+  - {id: stock_east_2, category: pallet, asset: *pallet, position: [7.21, 8.43, 0], size_m: *bay_pallet}
+  - {id: goods_east_1, category: carton, asset: *a, position: [7.21, 5.57, 0.16], size_m: &bay_goods [1.04, 1.69, 0.89]}
+  - {id: goods_east_2, category: carton, asset: *b, position: [7.21, 8.43, 0.16], size_m: *bay_goods}
+floor_markings:
+  - {center: [3.48, 7.00, 0.004], size: [0.055, 4.5, 0.006]}
+  - {center: [5.38, 7.00, 0.004], size: [0.055, 4.5, 0.006]}
+  - {center: [2.01, 7.00, 0.004], size: [0.055, 4.5, 0.006]}
+  - {center: [0.70, 7.00, 0.004], size: [0.055, 4.5, 0.006]}
+  - {center: [5.61, 6.48, 0.004], size: [4.03, 0.05, 0.006]}
+  - {center: [5.61, 7.52, 0.004], size: [4.03, 0.05, 0.006]}
+# 验收参考位置不交给规划器或策略。
+validation:
+  stations: [[4.43, 3.04], [4.42, 10.05], [3.34, 2.50]]
+  main_zone: [3.39, 5.62, 5.56, 8.39]
+  views:
+    entrance: [3.90, 0.14, 90]
+    first: [4.43, 3.04, -22]
+    toward_second: [4.43, 3.04, 90]
+    waiting: [4.43, 4.20, 90]
+    side: [1.48, 7.0, 90]
+    north: [1.78, 9.79, 25]
+    second: [4.42, 9.91, 64]
+    return: [4.43, 9.86, -90]
+    last: [3.34, 2.50, 180]

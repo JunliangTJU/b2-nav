@@ -1,0 +1,8 @@
+# Core scientific and configuration dependencies
+numpy>=1.26
+PyYAML>=6.0
+Pillow>=10.0
+opencv-python>=4.8
+
+# Install a CUDA-compatible PyTorch build separately when training or running PPO.
+# Isaac Sim may provide its own compatible torch package.

@@ -1,0 +1,104 @@
+# RGB-D 相机配置
+# 依据：配置规范 §6.3（传感器初始配置）/ §7.2（通信接口）
+#
+# §6.3 给的联调起点：RGB 640×480，10–15 Hz；深度与 RGB 对齐或有明确外参。
+# 本配置用单个相机 prim 同时产出 RGB 与深度 —— 光学中心完全重合，
+# 天然满足"与 RGB 对齐"，无需再做外参标定。
+
+camera:
+  # 挂在 base_link 下（刚体），随车体运动
+  prim_path: /World/Robot/base_link/rgbd_camera
+  name: rgbd_camera
+
+  # ---- 分辨率与频率（§6.3）----
+  resolution: [640, 480]
+  frequency_hz: 15              # 15 Hz，§6.3 建议 10–15 Hz 的上限
+
+  # ---- 安装位姿（相对车体 base_link）----
+  # 以资产自带的相机安装点 base_link/camera_joint (0.065, 0, 0.0857) 为参考，
+  # 但**必须前移**：该位置在车体网格内部（车体沿 base_link 的 x 范围
+  # -0.070~0.068、z 范围 0~0.157），相机放进去会被自己的车体完全挡住
+  # （实测画面右侧大片黑色即为车体）。前移到车头之外。
+  mount:
+    translate: [0.115, 0.0, 0.130]
+    pitch_deg: -15.0           # 略微下俯，兼顾近处地面与前方目标
+    yaw_deg: 0.0
+    roll_deg: 0.0
+
+  # ---- 光学参数 ----
+  #
+  # ⚠️ 这三个值曾被填错并造成长期误判，改前务必读这段：
+  #
+  #   原写法 focal=0.75 / 孔径=2.35，代码在**创建 Camera 对象之前**把
+  #   focal 写到 prim 上。实测该写法不生效 —— Camera 初始化时会覆盖，
+  #   相机实际用的是 focal=0.075（差 10 倍）、孔径 2.0955/1.5716，
+  #   水平 FOV 实际 171.8° 而非 114.7°。
+  #
+  #   由此产生约 36 px 的投影偏差。由于偏差与位姿设置方法无关
+  #   （手写 xformOp 和 set_local_pose 给出相同偏差），一度被误判为
+  #   "相机安装角有问题"，并据此做了抬高/俯仰扫描 —— 方向是错的。
+  #
+  #   现在 sim/sensor_setup.py 改为在 Camera.initialize() **之后**写
+  #   focal_length 并**读回校验**（不一致直接抛错），投影一律走
+  #   Camera.get_image_coords_from_world_points()，不再手写公式。
+  #
+  # 孔径由相机按分辨率宽高比自动推导（2.0955/1.5716 = 4:3，与 640×480 一致），
+  # 此处记录实际生效值，供 ROS CameraInfo 使用；代码不写这两个值。
+  optics:
+    focal_length: 0.75              # 宽角，等效水平 FOV 108.8°
+    horizontal_aperture: 2.0955     # 相机实际生效值（自动推导，勿手改）
+    vertical_aperture: 1.5716       # 相机实际生效值（自动推导，勿手改）
+    clipping_range: [0.05, 100.0]   # 收窄远平面：官方值 1e6 对室内无意义且伤深度精度
+    projection: perspective
+
+  # ---- 输出与坐标系（§7.1 要求显式验证转换）----
+  frames:
+    optical_frame: rgbd_camera_optical_frame   # ROS 光学坐标系（Z 前，X 右，Y 下）
+    ros_frame: camera_link                     # ROS 车体风格坐标系
+    note: >
+      相机光学坐标系与 ROS 车体坐标系差一个固定旋转，
+      §7.1 要求"需要显式验证"，P2 接入 TF 时用外参矩阵核对。
+      安装点来源：/World/Robot/base_link/camera_joint 的 localPos0。
+
+  # ---- 深度单位（§11 要求写入 interfaces.md）----
+  depth:
+    annotator: distance_to_image_plane
+    unit: m                     # 米，非毫米
+    invalid_value: inf          # 无返回时 Isaac Sim 给 inf，转 ROS 时需替换为 0 或 NaN
+    note: >
+      §7.2 要求写明"深度单位、无效值处理"。distance_to_image_plane 是
+      沿光轴的平面距离，不是到相机中心的欧氏距离，反投影时需注意。
+
+  # ---- 内参 ----
+  #
+  # 直接用 Camera.get_intrinsics_matrix()，**不要再乘任何"标定系数"**。
+  #
+  # ⚠️ 曾经这里记过一个 render_scale=2.222 的"渲染标定系数"，那是错的：
+  # 当时拿 FixedCuboid 当标尺，而它的**包围盒尺寸与渲染尺寸不一致**
+  # （包围盒报 0.25 m，渲染实际约 0.49 m），据此推出"类报 fx 偏小 2.222 倍"，
+  # 是标尺本身错了造成的假象。这个错误系数一度写进代码，
+  # 使投影预测的物体比实际大 2.2 倍。
+  #
+  # 改用无歧义标尺（UsdGeom.Sphere + 自发光材质）实测：
+  #   类报 fx = 229.06
+  #   横向差分实测 fx ≈ 237.5   （等间距移动，Δu 恒定 -34.3 px）
+  #   按球直径实测 fx ≈ 233
+  # 三者一致，**类报内参在 3.6% 以内可用**。
+  #
+  # 真正不可用的是**位姿**：camera.get_view_matrix_ros() 取自 prim 的 xform，
+  # 而 set_local_pose(camera_axes="world") 写进 prim 的朝向与渲染实际光轴
+  # 差 90° 偏航（prim 的 -Z 读出来是 (0,-0.966,-0.257) 朝机器人右侧，
+  # 而画面明明是朝正前方的）。所以投影必须用 SensorRig.get_camera_pose()
+  # 按本文件的安装参数构造，不能用类报的 view 矩阵。
+  intrinsics:
+    source: Camera.get_intrinsics_matrix()
+    note: >
+      实测 fx≈229~237，可信。投影一律走
+      sim/sensor_setup.SensorRig.project_world_to_image()。
+
+  # ---- 视场角（由类报内参推导，供 ROS CameraInfo 使用）----
+  # fx = fy = 229.06，cx = 320，cy = 240（图像中心）。
+  # 曾一度写成 64.5°，那是基于错误的 render_scale=2.222 算的，已纠正。
+  fov:
+    horizontal_deg: 108.8       # 2*atan(320 / 229.06)
+    vertical_deg: 92.7          # 2*atan(240 / 229.06)

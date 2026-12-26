@@ -1,0 +1,96 @@
+# JetBot 标定参数
+#
+# 来源：scripts/calibrate_drive.py 实测（不是抄示例值，符合 §6.1 要求）
+# 标定日期：2026-10-02
+# 依据：配置规范 §6.1（机器人资产）/ §6.2（差速控制）
+#
+# 复现命令：
+#   ~/isaacsim/python.sh scripts/calibrate_drive.py --all --save
+# 原始记录：outputs/runs/calibrate_drive_<时间戳>.json
+
+robot:
+  name: jetbot
+  asset: /Isaac/Robots/Jetbot/aws_robomaker_jetbot.usd   # 2026-10-02 更换（见 manifest）
+  prim_path: /World/Robot
+  # 出生点。§5.2 步骤 4 要求"检查完整占地范围与地面、墙面和物体均无初始穿透"。
+  #
+  # ⚠️ 关于 Simple Room 的高度约定（2026-10-02 实测更正）：
+  #    房间地板在 **z = -0.7696**，不是 z = 0。
+  #    原点处的桌子 /World/Environment/table_low_327/table_low
+  #    占据 z ∈ [-0.770, +0.010]，即桌面高出地板 0.78 m —— 这是一张
+  #    **正常高度的桌子**，此前误记为"矮桌"。
+  #
+  # 不能用原点出生的原因：桌子占了那里的空间，机器人放进去会被卡住
+  # （实测原地前进只能走 0.666 m 就停死）。
+  # 本点由网格搜索实测得到：车体包络与前方 1.5 m 通道均无碰撞体。
+  # 注意 z 只需给一个小的初始抬升，机器人会自行落到地板高度（落差约 0.82 m）。
+  spawn_translate: [0.0, 1.0, 0.05]        # 抬高 5cm 避免初始与地面穿透
+
+# ---------------------------------------------------------------- 几何（实测）
+geometry:
+  wheel_radius_m: 0.029988      # 轮半径 r（标定实测，2026-10-02 换资产后）
+  wheel_separation_m: 0.110750  # 轮距 b（标定实测，2026-10-02 换资产后）
+  wheel_width_m: 0.008000       # 轮宽
+  wheel_center_y_m:             # 两轮在车体坐标系下的横向位置
+    left: +0.055250
+    right: -0.055500
+  chassis_size_m: [0.137600, 0.118800, 0.156700]   # 新资产整体包围盒
+  note: >
+    轮距务必用几何实测值，不要用关节锚点间距 —— 两者可差 20%。
+    差速运动学需要的是车轮接触平面间距。
+    （历史记录：旧资产 b=0.1139 而关节锚点间距 0.0934；实测按 0.1139
+    预测原地旋转 -101.5°、实测 -95.2°，按 0.0934 则预测 -123.7° 明显偏离。
+    该记录属于已作废的旧资产，仅作方法论参考。）
+
+# ---------------------------------------------------------------- 关节
+joints:
+  left: left_wheel_hinge
+  right: right_wheel_hinge
+  type: PhysicsRevoluteJoint
+  axis_local: X                 # 关节局部坐标系下的转轴
+  dof_order: [left_wheel_hinge, right_wheel_hinge]
+  rigid_bodies: [base_link, left_wheel, right_wheel]   # 新资产用 ROS 层次，根为 base_link
+
+# ---------------------------------------------------------------- 符号映射（实测）
+signs:
+  forward: +1   # 两轮同为正 → 前进，与公式一致，无需翻转
+  turn: +1      # 左正右负 → 顺时针（负偏航），与公式一致，无需翻转
+  note: >
+    §6.2 要求用单轮测试确认。结论是本资产无需任何符号翻转，
+    文档中的差速公式可直接使用。
+
+# ---------------------------------------------------------------- 运动学
+kinematics:
+  formula:
+    left_wheel_speed: (v - omega * b / 2) / r
+    right_wheel_speed: (v + omega * b / 2) / r
+  physics_dt_s: 0.016667        # 1/60 Hz
+  unit: rad/s                   # 关节速度单位
+  control_rate_hz: 20           # §6.3 局部控制起步频率
+
+# ---------------------------------------------------------------- 验证结果
+validation:
+  date: 2026-10-02
+  status: passed
+  results:
+    - {test: 静止,            metric: 位移 0.0004 m / 偏航 0.09°,  verdict: pass}
+    - {test: 直行 v=0.25,     metric: "0.4964 m vs 理论 0.5000 m，误差 0.7%", verdict: pass}
+    - {test: 左转 v=0.2 ω=+0.5, metric: 偏航 +53.27°,             verdict: pass}
+    - {test: 右转 v=0.2 ω=-0.5, metric: 偏航 -54.25°,             verdict: pass}
+    - {test: 原地旋转 ω=1.0,  metric: "偏航 +107.1° vs 理论 +114.6°", verdict: pass}
+    - {test: 停止,            metric: 停稳后位移 0.000000 m,      verdict: pass}
+    - {test: 空指令归零,      metric: 180 步累计转角 0.018 rad,   verdict: pass}
+    - {test: 连续 10 次重置,  metric: 恒为 1 机器人 / 3 刚体,     verdict: pass}
+    - {test: 重置位姿,        metric: 偏差 0.0000 m,              verdict: pass}
+  known_artifacts:
+    - id: velocity_readout_residual
+      detail: >
+        关节速度读数在零指令下会残留 ~0.25 rad/s 且不衰减，但累计关节转角
+        180 步仅 0.018 rad（约 1°），即轮子实际已停。判定"是否归零"必须看
+        转角，不能只看速度读数。
+
+# ---------------------------------------------------------------- 待补
+todo:
+  - 质量参数：冒烟测试读到 2.5 kg，但只统计了显式 MassAPI，
+    密度推导质量未计入，需用 Articulation API 复核
+  - 轮轴方向的完整验证（当前只确认了转轴与符号，未逐轴核对 localRot）

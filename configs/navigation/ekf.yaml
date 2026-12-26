@@ -1,0 +1,76 @@
+# robot_localization EKF 配置（实施文档 §2.1 / §7.1 / §10.4）
+#
+# 目的：把轮式里程计与 IMU 融合成一路更可靠的 /odom。
+#
+# 为什么必须融合（实测数据，见 scripts/verify_odometry.py 与 verify_imu.py）：
+#   轮式里程计：线位移尺度因子 1.0007（几乎无误差）
+#               角位移尺度因子 1.0551 → **5.5% 系统性偏差**（转弯车轮打滑）
+#   IMU       ：角位移误差 0.7~1.5%（远优于里程计）
+#               但长路径积分仍有残余漂移（多段路径 13.1°）
+#   两者短板互补：里程计线位移准、角位移有系统偏差；
+#                 IMU 角位移准、长时漂移。融合后应同时得到可靠的线位移与角位移。
+#
+# 融合前的基线：SLAM 地图把同一面墙画成 4 条线、最外侧间距 2.8 m
+# （见 configs/runtime_manifest.yaml 的 p1_progress.slam_baseline）。
+
+ekf_filter_node:
+  ros__parameters:
+    frequency: 30.0    # 低于物理频率(60Hz)，避免 EKF 输出被判定为频率过高
+    sensor_timeout: 0.1
+    two_d_mode: true              # 平面机器人：忽略 z/roll/pitch，避免引入无意义自由度
+    publish_tf: true              # 由本节点发布 odom -> base_link
+    use_sim_time: true            # 仿真约 0.6 倍速运行，必须用仿真时钟
+
+    map_frame: map
+    odom_frame: odom
+    base_link_frame: base_link
+    world_frame: odom             # 局部 EKF：只做里程计级融合，map->odom 交给 SLAM
+
+    # ---- 输入 1：轮式里程计 ----
+    # 话题为 /wheel/odom —— 融合模式下 sim/ros2_bridge.py 只发原始轮式里程计，
+    # /odom 与 odom->base_link 由本节点发布，避免话题与 TF 冲突。
+    odom0: /wheel/odom
+    # ⚠️ 里程计的偏航量测必须**全部关闭**（yaw 与 vyaw 都置 false）。
+    #
+    # 轮式里程计的偏航带 6% 系统性尺度偏差（转弯打滑，实测见
+    # scripts/verify_odometry.py）。若把它作为绝对量测喂给 EKF，
+    # 滤波器每一步都会被这个偏差值往回拉 —— 即便陀螺角速度是准的，
+    # 融合结果也会退回到里程计的偏差水平（实测：融合 6.01% vs 轮式 6.16%，
+    # 几乎没有改善）。偏航改由陀螺积分给出。
+    odom0_config: [true,  true,  false,      # x, y —— 里程计线位移准（尺度 1.0007）
+                   false, false, false,      # roll, pitch, yaw ← 偏航有偏差，关闭
+                   true,  true,  false,      # vx, vy
+                   false, false, false,      # vroll, vpitch, vyaw ← 同样有偏差，关闭
+                   false, false, false]      # ax, ay, az
+    odom0_differential: false
+    odom0_relative: false
+    odom0_queue_size: 10
+
+    # ---- 输入 2：IMU ----
+    imu0: /imu/data
+    # ⚠️ 只取陀螺角速度 vyaw，**不用 IMU 的姿态（yaw）**。
+    #
+    # 实测：本仿真 IMU 的 orientation 字段是坏的 —— 机器人实际转了 -90°，
+    # IMU 姿态 yaw 仍恒为 -0.00°（单位四元数）。而 EKF 配置里若给了它
+    # 小协方差（高置信度），滤波器会被持续告知"你的偏航是 0"，
+    # 结果融合输出被死死拉住：机器人转 652° 时融合只算出 84.7°（误差 87%）。
+    #
+    # 陀螺（ang_vel）是好的，已在 scripts/verify_imu.py 中验证
+    # （角位移误差 0.7~1.5%）。融合只用它。
+    #
+    # 同样不用加速度计：MEMS 加速度计二次积分求位移会迅速发散，
+    # 且 IMU 装在车体原点，静止时读数是重力而非运动加速度。
+    imu0_config: [false, false, false,       # x, y, z
+                  false, false, false,       # roll, pitch, yaw ← 姿态不可用，关掉
+                  false, false, false,       # vx, vy, vz
+                  false, false, true,        # vroll, vpitch, vyaw ← 只用陀螺
+                  false, false, false]       # ax, ay, az
+    imu0_differential: false
+    imu0_relative: false
+    imu0_queue_size: 10
+    imu0_remove_gravitational_acceleration: false
+    # 注：kf 仍会读该字段，但因 imu0_config 已关闭 yaw，其值不参与融合
+
+    print_diagnostics: true
+    debug: false
+    debug_out_file: /tmp/ekf_debug.txt

@@ -1,0 +1,12 @@
+# Isaac Sim 4.5 + Isaac Lab v2.0.2. Training environment only.
+numpy<2
+torch==2.5.1
+torchvision==0.20.1
+rsl-rl-lib==2.1.1
+transformers==4.46.3
+gymnasium==0.29.1
+pillow==11.0.0
+gym==0.23.1
+rl-games==1.6.1
+stable-baselines3==2.4.1
+opencv-python==4.10.0.84

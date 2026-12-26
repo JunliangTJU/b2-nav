@@ -1,0 +1,365 @@
+# Same layout, elevated virtual RGB-D viewpoint for open-frame cart.
+scene:
+  id: warehouse_complex
+  asset_scene: warehouse_nav
+  floor_z: 0.0
+  spawn:
+  - 4.0
+  - 0.0
+  - 0.05
+  initial_yaw_deg: 90.0
+  overview_eye:
+  - 6.8
+  - -4.0
+  - 5.2
+  overview_target:
+  - 4.1
+  - 5.4
+  - 0.4
+  map: outputs/maps/warehouse_complex.yaml
+  camera_mount:
+    translate:
+    - 0.115
+    - 0
+    - 0.65
+    pitch_deg: -20.0
+warehouse_props:
+- id: forklift_loading
+  category: forklift
+  asset: /Isaac/Props/Forklift/forklift.usd
+  position:
+  - 6.25
+  - 8.1
+  - 0.0
+  size_m:
+  - 1.35
+  - 2.9
+  - 2.25
+  yaw_deg: -10
+- id: pallet_destination
+  category: pallet
+  asset: /Isaac/Props/Pallet/pallet.usd
+  position:
+  - 2.1
+  - 3.5
+  - 0.0
+  size_m:
+  - 1.15
+  - 0.95
+  - 0.16
+  yaw_deg: 0
+- id: pallet_loading
+  category: pallet
+  asset: /Isaac/Props/Pallet/pallet.usd
+  position:
+  - 6.2
+  - 3.4
+  - 0.0
+  size_m:
+  - 1.2
+  - 1.0
+  - 0.16
+  yaw_deg: 0
+- id: pallet_stack_01
+  category: pallet
+  asset: /Isaac/Props/Pallet/pallet.usd
+  position:
+  - 1.9
+  - 10.7
+  - 0.0
+  size_m:
+  - 1.2
+  - 1.0
+  - 0.16
+  yaw_deg: 0
+- id: pallet_stack_02
+  category: pallet
+  asset: /Isaac/Props/Pallet/pallet.usd
+  position:
+  - 1.9
+  - 10.7
+  - 0.16
+  size_m:
+  - 1.2
+  - 1.0
+  - 0.16
+  yaw_deg: 0
+- id: pallet_stack_03
+  category: pallet
+  asset: /Isaac/Props/Pallet/pallet.usd
+  position:
+  - 1.9
+  - 10.7
+  - 0.32
+  size_m:
+  - 1.2
+  - 1.0
+  - 0.16
+  yaw_deg: 0
+- id: cart_dispatch
+  category: dolly
+  asset: /Isaac/Props/Dolly/dolly.usd
+  position:
+  - 2.0
+  - 7.3
+  - 0.0
+  size_m:
+  - 0.8
+  - 1.15
+  - 0.85
+  yaw_deg: 15
+- id: bin_blue_01
+  category: bin
+  asset: /Isaac/Props/KLT_Bin/small_KLT.usd
+  position:
+  - 6.5
+  - 11.3
+  - 0.0
+  size_m:
+  - 0.6
+  - 0.4
+  - 0.3
+  yaw_deg: 0
+- id: bin_blue_02
+  category: bin
+  asset: /Isaac/Props/KLT_Bin/small_KLT.usd
+  position:
+  - 7.2
+  - 11.3
+  - 0.0
+  size_m:
+  - 0.6
+  - 0.4
+  - 0.3
+  yaw_deg: 8
+- id: bin_blue_03
+  category: bin
+  asset: /Isaac/Props/KLT_Bin/small_KLT.usd
+  position:
+  - 6.5
+  - 11.3
+  - 0.3
+  size_m:
+  - 0.6
+  - 0.4
+  - 0.3
+  yaw_deg: 0
+- id: carton_loading_01
+  category: carton
+  asset: /NVIDIA/Assets/ArchVis/Industrial/Containers/Cardboard/Cardbox_A1.usd
+  position:
+  - 5.9
+  - 3.2
+  - 0.16
+  size_m:
+  - 0.52
+  - 0.42
+  - 0.45
+  color:
+  - 0.64
+  - 0.43
+  - 0.23
+- id: carton_loading_02
+  category: carton
+  asset: /NVIDIA/Assets/ArchVis/Industrial/Containers/Cardboard/Cardbox_B1.usd
+  position:
+  - 6.5
+  - 3.2
+  - 0.16
+  size_m:
+  - 0.52
+  - 0.42
+  - 0.45
+  color:
+  - 0.72
+  - 0.52
+  - 0.3
+- id: carton_loading_03
+  category: carton
+  asset: /NVIDIA/Assets/ArchVis/Industrial/Containers/Cardboard/Cardbox_C1.usd
+  position:
+  - 6.2
+  - 3.65
+  - 0.16
+  size_m:
+  - 0.7
+  - 0.35
+  - 0.6
+  color:
+  - 0.61
+  - 0.4
+  - 0.21
+- id: carton_loading_04
+  category: carton
+  asset: /NVIDIA/Assets/ArchVis/Industrial/Containers/Cardboard/Cardbox_A2.usd
+  position:
+  - 6.2
+  - 3.65
+  - 0.76
+  size_m:
+  - 0.55
+  - 0.32
+  - 0.4
+  color:
+  - 0.76
+  - 0.55
+  - 0.32
+- id: pallet_island
+  category: pallet
+  asset: /Isaac/Props/Pallet/pallet.usd
+  position:
+  - 4.15
+  - 5.6
+  - 0.0
+  size_m:
+  - 1.5
+  - 1.0
+  - 0.16
+  yaw_deg: 0
+- id: carton_island_01
+  category: carton
+  asset: /NVIDIA/Assets/ArchVis/Industrial/Containers/Cardboard/Cardbox_B2.usd
+  position:
+  - 3.8
+  - 5.6
+  - 0.16
+  size_m:
+  - 0.65
+  - 0.8
+  - 0.75
+  color:
+  - 0.7
+  - 0.49
+  - 0.27
+- id: carton_island_02
+  category: carton
+  asset: /NVIDIA/Assets/ArchVis/Industrial/Containers/Cardboard/Cardbox_C2.usd
+  position:
+  - 4.5
+  - 5.6
+  - 0.16
+  size_m:
+  - 0.65
+  - 0.8
+  - 0.55
+  color:
+  - 0.62
+  - 0.41
+  - 0.22
+- id: carton_island_03
+  category: carton
+  asset: /NVIDIA/Assets/ArchVis/Industrial/Containers/Cardboard/Cardbox_D1.usd
+  position:
+  - 3.8
+  - 5.6
+  - 0.91
+  size_m:
+  - 0.55
+  - 0.55
+  - 0.4
+  color:
+  - 0.76
+  - 0.57
+  - 0.35
+preview_route:
+- - 4.0
+  - 0.0
+- - 4.0
+  - 3.7
+- - 3.0
+  - 4.6
+- - 3.0
+  - 6.7
+- - 3.7
+  - 8.4
+- - 4.1
+  - 10.5
+floor_markings:
+- center:
+  - 1.35
+  - 3.5
+  - 0.004
+  size:
+  - 0.06
+  - 1.5
+  - 0.006
+- center:
+  - 2.1
+  - 2.75
+  - 0.004
+  size:
+  - 1.5
+  - 0.06
+  - 0.006
+- center:
+  - 2.1
+  - 4.25
+  - 0.004
+  size:
+  - 1.5
+  - 0.06
+  - 0.006
+- center:
+  - 5.4
+  - 3.4
+  - 0.004
+  size:
+  - 0.06
+  - 1.6
+  - 0.006
+- center:
+  - 7.0
+  - 3.4
+  - 0.004
+  size:
+  - 0.06
+  - 1.6
+  - 0.006
+- center:
+  - 6.2
+  - 2.6
+  - 0.004
+  size:
+  - 1.6
+  - 0.06
+  - 0.006
+- center:
+  - 6.2
+  - 4.2
+  - 0.004
+  size:
+  - 1.6
+  - 0.06
+  - 0.006
+- center:
+  - 5.15
+  - 8.1
+  - 0.004
+  size:
+  - 0.06
+  - 3.7
+  - 0.006
+- center:
+  - 7.35
+  - 8.1
+  - 0.004
+  size:
+  - 0.06
+  - 3.7
+  - 0.006
+- center:
+  - 6.25
+  - 6.25
+  - 0.004
+  size:
+  - 2.2
+  - 0.06
+  - 0.006
+- center:
+  - 6.25
+  - 9.95
+  - 0.004
+  size:
+  - 2.2
+  - 0.06
+  - 0.006

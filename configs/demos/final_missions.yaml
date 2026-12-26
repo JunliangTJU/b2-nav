@@ -1,0 +1,72 @@
+# 双场景任务契约。用于记录公开场景的任务指令和验收要求。
+version: 1
+status: design_only
+requirements:
+  instructions_per_session: 1
+  continuous_session: true
+  station_stop_min_s: 1
+  verification_frames_per_station: 3
+  max_physical_contacts: 0
+  require_positive_clearance: true
+
+missions:
+  warehouse_revisit:
+    instruction: 先找到停在叉车旁边的那辆蓝色运输小车，靠近停下。然后去货架另一侧，找到单独放在地上的紫色料箱，在旁边停一下。最后回到刚才那辆蓝色小车旁停好。
+    steps:
+      - step: 1
+        target: 蓝色运输小车
+        relation: 停在叉车旁边
+      - step: 2
+        target: 紫色料箱
+        location: 货架另一侧
+        arrangement: 单独落地
+      - step: 3
+        target: 蓝色运输小车
+        same_instance_as_step: 1
+        verification: 重新观察并与首站证据匹配
+    dynamic_event:
+      type: forklift_crossing
+      during_step: 2
+      trigger: 离开第一站后驶向第二站
+      crossings: 1
+      response: [停车让行, 恢复行驶]
+    # A、B 是独立评分用的场景代号，不提供给模型、规划器或控制器。
+    evaluation_only:
+      stationary_blue_carts: [A, B]
+      forklift_count: 1
+      forklift_starts_beside: A
+      forklift_finishes_beside: B
+      first_cart: A
+      last_cart: A
+      min_viewpoint_changes_due_to_occlusion: 1
+
+  warehouse_detour:
+    instruction: 先到入口右边装着纸箱的木托盘旁停下。再去对面货架尽头，找到上下叠放的两个紫色料箱，在旁边停一下。最后回到入口左边的空木托盘旁停好。
+    reference_frame: 进入仓库时的朝向
+    steps:
+      - step: 1
+        target: 木托盘
+        location: 入口右边
+        load: 纸箱
+      - step: 2
+        target: 紫色料箱
+        location: 对面货架尽头
+        arrangement: 上下叠放
+        count: 2
+      - step: 3
+        target: 木托盘
+        location: 入口左边
+        load: 空置
+    dynamic_event:
+      type: sustained_main_aisle_blockage
+      during_step: 2
+      trigger: 已规划主通道路径且开始移动，尚未到达岔口
+      blocked_until: 机器人经侧通道到达北端
+      response: [停车, 确认持续受阻, 保持目标并改道, 实际通过侧通道]
+      reopening: 叉车退回作业区后通过新观测确认主通道畅通
+    evaluation_only:
+      initial_route_to_step_2: 主通道
+      same_approach_goal: true
+      actual_route_to_step_2: 侧通道
+      waiting_only_accepted: false
+      actual_route_to_step_3: 主通道

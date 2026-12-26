@@ -1,0 +1,55 @@
+# New experiment; do not resume a v1 checkpoint into this contract/distribution.
+environment:
+  num_envs: 64
+  episode_length_s: 35.0
+  arena_half: 2.5
+  box_half: 0.30
+  goal_tolerance: 0.20
+  difficulty: curriculum
+  curriculum_easy_iterations: 300
+  curriculum_mixed_iterations: 1000
+  control_version: 2
+  path_targets: true
+  path_lookahead: 1.2
+  scan_sector_min: true
+  scan_period_steps: 2
+  scan_noise_m: 0.015
+  reward_scales:
+    progress: 5.0
+    goal: 15.0
+    failure: 12.0
+    time: 0.003
+    request_change: 0.03
+    yaw_rate: 0.006
+    yaw_acceleration: 0.015
+    goal_overspeed: 0.12
+    obstacle_overspeed: 0.10
+    proximity: 0.02
+runner:
+  num_steps_per_env: 32
+  max_iterations: 3000
+  save_interval: 100
+  empirical_normalization: false
+  logger: tensorboard
+  policy:
+    class_name: JetbotSquashedActorCritic
+    init_noise_std: 0.35
+    min_noise_std: 0.08
+    max_noise_std: 0.5
+    actor_hidden_dims: [128, 128]
+    critic_hidden_dims: [128, 128]
+    activation: elu
+  algorithm:
+    class_name: PPO
+    value_loss_coef: 1.0
+    use_clipped_value_loss: true
+    clip_param: 0.2
+    entropy_coef: 0.001
+    num_learning_epochs: 4
+    num_mini_batches: 4
+    learning_rate: 0.0003
+    schedule: fixed
+    gamma: 0.995
+    lam: 0.95
+    desired_kl: 0.01
+    max_grad_norm: 1.0

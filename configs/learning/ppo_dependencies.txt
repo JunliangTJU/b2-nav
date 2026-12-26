@@ -1,0 +1,5 @@
+# Thin overlay only. Isaac supplies torch, numpy, gymnasium and matplotlib.
+stable-baselines3==2.4.1
+pandas==2.2.3
+cloudpickle==3.1.1
+tzdata==2025.2

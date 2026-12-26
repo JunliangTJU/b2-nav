@@ -1,0 +1,56 @@
+# 二维激光雷达配置
+# 依据：配置规范 §6.3（激光：水平扫描，10–20 Hz，范围按室内尺寸设置）
+#
+# 采用 Isaac Sim 自带的真实型号配置 SLAMTEC RPLIDAR S2E，
+# 而不是自己拼一个理想化扫描 —— 型号配置带有真实的分辨率与测距误差参数。
+
+lidar:
+  # 挂在 base_link 下（刚体）
+  prim_path: /World/Robot/base_link/lidar_2d
+  name: lidar_2d
+
+  # ---- 型号配置（Isaac Sim 内置）----
+  # 文件：<isaacsim>/exts/isaacsim.sensors.rtx/data/lidar_configs/SLAMTEC/RPLIDAR_S2E.json
+  # 注意：只能写型号名，不能带子目录也不能带 .json 后缀 ——
+  # 加载器会自行遍历各厂商子目录并追加 .json，
+  # 写成 "SLAMTEC/RPLIDAR_S2E.json" 会去找 ".../SLAMTEC/RPLIDAR_S2E.json.json"。
+  config_file: RPLIDAR_S2E
+
+  # ---- 该型号的关键参数（摘自配置文件，供 interfaces.md 引用）----
+  spec:
+    scan_type: rotary           # 旋转扫描
+    rotation_direction: CW
+    channels: 1                 # 单通道 → 真正的二维水平扫描
+    elevation_deg: 0.0          # 正水平
+    fov_deg: 360.0              # 全周，不是前向投影
+    near_range_m: 0.05          # 5cm 近距，小车可用的关键
+    far_range_m: 30.0           # 室内尺寸
+    range_resolution_m: 0.013
+    range_accuracy_m: 0.03
+    scan_rate_hz: 10.0          # 符合 §6.3 的 10–20 Hz
+    report_rate_hz: 32000
+    wavelength_nm: 905
+    max_returns: 1
+
+  # ---- 安装位姿 ----
+  # 资产自带激光安装点 base_link/lidar_joint 为 (0.0, -0.0058, 0.127)，
+  # 但**必须抬高**：该高度落在车体范围内（车体沿 base_link 的 z 为 0~0.157），
+  # 激光装在那里会扫到自身（实测正前方 0.05 m 处即出现回波，0.20 m 内 299 个点）。
+  # 抬到车体之上。实测稳定后整车相对 base_link 的包络为
+  # x[-0.0698,+0.0683] y[±0.0595] z[-0.0001,+0.1569]，
+  # 故取 z=0.20 留出约 4 cm 余量以保证 360° 无自遮挡。
+  mount:
+    translate: [0.0, -0.0058, 0.200]
+    pitch_deg: 0.0
+    yaw_deg: 0.0
+    roll_deg: 0.0
+
+  # ---- 坐标系（§7.1）----
+  frames:
+    ros_frame: laser_frame
+    scan_topic: /scan           # §7.2
+
+  note: >
+    这是真实旋转式激光的仿真，视场 360°、有真实分辨率和测距误差。
+    与"把前向深度投影成二维扫描"是两回事 —— §6.3 明确要求区分二者，
+    不得把后者称为全周激光。本项目用前者。

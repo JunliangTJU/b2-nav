@@ -1,0 +1,12 @@
+# 统一换行，避免在 Windows 上打开脚本后出现 CRLF
+* text=auto eol=lf
+
+# 二进制：不要做文本 diff / 换行转换
+*.mp4      binary
+*.png      binary
+*.jpg      binary
+*.jpeg     binary
+*.usd      binary
+*.usda     binary
+*.usdc     binary
+*.pgm      binary

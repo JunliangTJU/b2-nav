@@ -1,0 +1,41 @@
+# 轮式里程计配置
+# 依据：配置规范 §6.3（里程计 30–50 Hz）/ §7.1（odom -> base_link）/ §7.2（/odom）
+
+odometry:
+  type: wheel                    # 轮式里程计：由左右轮转角推算
+  rate_hz: 50                    # §6.3 建议 30–50 Hz
+
+  source:
+    # 注意：sim/odometry.py 实际从 configs/robots/jetbot.yaml 读取关节名，
+    # 此处仅供文档参考，换资产后须同步（旧资产为 *_wheel_joint，
+    # 现用 aws_robomaker_jetbot 为 *_wheel_hinge）。
+    left_joint: left_wheel_hinge
+    right_joint: right_wheel_hinge
+    method: joint_position_delta # 读关节转角做差分，等价于轮式编码器
+
+  # 几何参数直接取自 configs/robots/jetbot.yaml 的实测标定，不重复定义数值
+  parameters_source: configs/robots/jetbot.yaml
+
+  frames:
+    odom: odom
+    base: base_link
+  topics:
+    odom: /odom                  # §7.2
+
+  # 编码器噪声。默认关闭 —— 先建立无噪声基线，
+  # 把"打滑造成的系统性误差"和"编码器随机噪声"分开评估。
+  # 物理打滑本身已经在仿真里真实存在，不需要也不能靠加噪来模拟。
+  noise:
+    enabled: false
+    quantization_rad: 0.0        # 编码器分辨率导致的量化误差
+    gaussian_std_rad: 0.0        # 高斯噪声标准差
+
+  note: >
+    实测标定（scripts/calibrate_drive.py）显示本资产的轮式里程计存在
+    **约 6.5% 的偏航尺度误差**：原地旋转时按轮速推算应为 114.59°，
+    而车体实际只转了 107.11° —— 差值来自转弯时车轮打滑。
+
+    这个误差是物理真实存在的，**不应"修正"掉**：
+      - 它是 SLAM 建图出现弯曲的根因，必须暴露出来才能验证 M1 的效果；
+      - 它正是后续接入 IMU 后要解决的问题，保留它才能对比融合前后的差异。
+    若为了好看而按比例补偿，等于把待验证的问题提前消掉了。

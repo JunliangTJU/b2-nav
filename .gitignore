@@ -1,0 +1,62 @@
+# 运行产物：地图、模型、日志、视频不入普通 Git 提交（§4）
+outputs/
+
+# 第三方原始资产不入本仓库；来源、版本与校验信息记于 configs/runtime_manifest.yaml（§4）
+# 注意：项目自建的 assets/robots/jetbot_sensor_rig.usd 等小体积构件应当提交
+assets/third_party/
+
+# ROS2 构建产物
+ros2_ws/build/
+ros2_ws/install/
+ros2_ws/log/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+
+# 本地配置和 API 密钥
+.env
+.env.*
+!.env.example
+
+# Isaac Sim / Omniverse 运行痕迹
+*.log
+.ov/
+kit-cache/
+
+# 汇报打包产物：内容都可由仓库内文件重新生成，不入库
+*.tar.gz
+
+/models/
+
+/.venv-model-download/
+
+/.venv-vlm/
+
+# Isolated lightweight PPO dependencies
+/.deps-ppo/
+
+/.venv-isaaclab/
+
+# 本地仿真器、ROS 2、资产、下载缓存
+/.runtime/
+
+# Presentation exports
+*.pdf
+*.ppt
+*.pptx
+
+# Optional local media/model artifacts
+*.mp4
+*.mov
+*.avi
+*.pt
+*.pth
+*.safetensors
+*.bin
+*.npz
+*.npy

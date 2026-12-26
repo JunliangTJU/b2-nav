@@ -1,0 +1,89 @@
+# SLAM Toolbox 配置（实施文档 §2.1 / §7.3）
+#
+# 用途：M1 传统导航的建图基线。
+# 关键点：SLAM Toolbox 的 scan matching **以里程计为先验** ——
+# 里程计的误差会直接反映成地图的弯曲/重影，这正是要做基线的原因。
+#
+# ⚠️ 历史数据不可用作对比基准：
+#   2026-10-02 之前用的 jetbot.usd 有资产缺陷，轮式里程计偏航尺度误差 5.5%，
+#   据此建出的基线地图"同一面墙被画成 4 条线、最外侧间距 2.8 m"。
+#   换用 aws_robomaker_jetbot.usd 后里程计降到 **漂移率 0.18%、偏航尺度误差 0.2%**，
+#   说明当初的弥散主因是资产缺陷而非里程计本身。
+#   → 旧基线（tag=baseline, 2026-10-02 之前）已作废，见 manifest 的
+#     asset_switch_20261002。
+#
+# 运行：
+#   ros2 run slam_toolbox async_slam_toolbox_node \
+#       --ros-args --params-file configs/navigation/slam_toolbox.yaml
+
+slam_toolbox:
+  ros__parameters:
+    # ---- 求解器 ----
+    solver_plugin: solver_plugins::CeresSolver
+    ceres_linear_solver: SPARSE_NORMAL_CHOLESKY
+    ceres_preconditioner: SCHUR_JACOBI
+    ceres_trust_strategy: LEVENBERG_MARQUARDT
+    ceres_dogleg_type: TRADITIONAL_DOGLEG
+    ceres_loss_function: None
+
+    # ---- 坐标系与话题（§7.1）----
+    # map -> odom 由 SLAM Toolbox 发布；odom -> base_link 由 sim/ros2_bridge.py 发布
+    odom_frame: odom
+    map_frame: map
+    base_frame: base_link
+    scan_topic: /scan
+    mode: mapping
+
+    # ---- 仿真时钟 ----
+    # 场景较重，仿真约 0.6 倍速运行，必须用仿真时钟，
+    # 否则时间戳与墙钟不一致会导致 TF 查找失败。
+    use_sim_time: true
+
+    # ---- 建图精度 ----
+    resolution: 0.05              # 5cm 栅格，室内导航常用值
+
+    # ---- 传感器特性（与 configs/sensors/lidar_2d.yaml 保持一致）----
+    max_laser_range: 20.0         # 型号量程 30m，室内取 20m 足够且能压掉远处噪声
+    minimum_time_interval: 0.1    # 激光 10Hz → 0.1s；小于此间隔的扫描会被丢弃
+    throttle_scans: 1
+
+    # ---- scan matching ----
+    use_scan_matching: true
+    use_scan_barycenter: true
+    minimum_travel_distance: 0.3   # 走够 0.3m 才处理新扫描
+    minimum_travel_heading: 0.3    # 或转过 0.3rad
+    scan_buffer_size: 20
+    scan_buffer_maximum_scan_distance: 15.0
+    link_match_minimum_response_fine: 0.1
+    link_scan_maximum_distance: 1.5
+
+    # ---- 回环检测 ----
+    # 开回环很重要：轮式里程计的 5.5% 偏航误差会让地图逐渐弯曲，
+    # 回环检测是 SLAM 纠正这种累积误差的主要手段。
+    do_loop_closing: true
+    loop_search_maximum_distance: 3.0
+    loop_match_minimum_chain_size: 10
+    loop_match_maximum_variance_coarse: 3.0
+    loop_match_minimum_response_coarse: 0.35
+    loop_match_minimum_response_fine: 0.45
+
+    # ---- 相关性搜索参数 ----
+    correlation_search_space_dimension: 0.5
+    correlation_search_space_resolution: 0.01
+    correlation_search_space_smear_deviation: 0.1
+    loop_search_space_dimension: 8.0
+    loop_search_space_resolution: 0.05
+    loop_search_space_smear_deviation: 0.03
+
+    # ---- 其他 ----
+    debug_logging: false
+    transform_publish_period: 0.02
+    transform_timeout: 0.2
+    tf_buffer_duration: 30.0
+    stack_size_to_use: 40000000
+    enable_interactive_mode: true
+    map_update_interval: 2.0
+
+    # ---- 输出 ----
+    # 地图与位姿图保存到 outputs/maps/（§4 规划的位置）
+    # 保存方式见 scripts/run_slam.py 调用 /slam_toolbox/save_map 服务

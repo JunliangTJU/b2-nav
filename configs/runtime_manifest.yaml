@@ -1,0 +1,952 @@
+# 运行环境清单（runtime manifest）
+#
+# 依据：项目配置与运行清单
+# 规则：本文件是 API 示例与启动脚本的唯一版本依据；环境变更后必须更新，
+#       并提升 manifest_version。禁止凭记忆写版本号，所有值均需实测确认。
+#
+# 最后更新：2026-12-22（当前项目环境，历史实验数据保留原记录）
+
+manifest_version: 0.8
+updated_at: "2026-12-22"
+project_commit: null          # 待首次 git 提交后回填
+
+# ---------------------------------------------------------------- 平台
+platform:
+  os: Ubuntu 22.04.5 LTS
+  os_codename: jammy
+  kernel: 6.8.0-149-generic
+  arch: x86_64
+  location: local X11 desktop
+  system_python: "3.10.12"    # /usr/bin/python3，仅供系统工具使用
+
+# ---------------------------------------------------------------- GPU
+gpu:
+  model: NVIDIA GeForce NVIDIA GPU
+  vram_gb: 16
+  vram_mib: 16303
+  virtualization: none
+  driver: "580.196.07"
+  driver_cuda_api: "13.0"
+  compute_capability: "12.0"
+  vulkan_api: "1.4.312"
+  note: CUDA 驱动 API 与显存读写通过，PPO 部署使用 CPU。下方 vGPU 实验记录来自历史环境。
+
+# ---------------------------------------------------------------- 仿真
+simulation:
+  isaac_sim:
+    version: "4.5.0-rc.36+release.19112.f59b3005.gl"
+    build: "release.19112.f59b3005"
+    channel: rc               # 预发布版；复现结果时必须在报告中注明
+    install_root: .runtime/isaacsim
+    bundled_python: "3.10.15" # 经 python.sh 调用，不是系统 python
+    bundled_pytorch: "2.5.1+cu118"
+    bundled_cuda: "11.8"      # 自带 torch 的编译目标，部署策略在 CPU 上运行
+    api_namespace: isaacsim.* # omni.isaac.* 在 4.5 已标记废弃，新代码用 isaacsim.*
+    launch_modes:             # 实测：两种启动配置的界面差异极大
+      full_gui:
+        kit: isaacsim.exp.full.kit
+        entry: bash scripts/open_gui.sh warehouse_complex
+        ui: 完整编辑器（菜单栏、视口、属性面板）
+        wrapper: scripts/open_gui.sh
+      standalone:
+        kit: isaacsim.exp.base.python.kit
+        entry: scripts/isaac_python.sh <script>
+        ui: 无编辑器界面（不含 HydrogenGUI，只创建隐藏小窗口）
+        use_for: 无头脚本、冒烟测试、批处理
+      gotcha: >
+        SimulationApp 走的是 standalone 配置，即使 headless=False 也拿不到
+        编辑器界面 —— 实测 HydrogenGUI 加载次数为 0，仅创建 210x114 隐藏窗口。
+        要在图形界面里看场景必须用 isaac-sim.sh --exec。
+      gotcha2: >
+        --exec 脚本中禁止调用 sys.exit()。kit 会把 SystemExit 捕获并转为
+        kit_exit，触发整个 Isaac Sim 关闭（日志表现为
+        "SystemExit: 0 / omni/kit/app/_impl/__init__.py(301): kit_exit"），
+        且进程可能残留在无窗口的高 CPU 空转状态。--exec 脚本应当直接返回，
+        仅在独立 python.sh 模式下才用 sys.exit() 传递退出码。
+    startup:                  # 2026-12-21，NVIDIA GPU
+      first_complete_s: 253.856  # 首次光追着色器编译，X11 环境下无窗口启动
+      no_display_first_complete_s: 238.547
+      warm_complete_s: 9.420     # X11 环境下仓库启动
+      shader_cache: .runtime/isaacsim/kit/cache/nv_shadercache
+  asset_root: .runtime/assets/Assets/Isaac/4.5
+  asset_root_type: local      # 本地目录，非 Nucleus、非云端
+  assets_scope: project_references  # 仅下载演示、验证场景及其引用的资源
+
+# ------------------------------------------------- 资产路径（4.5 实测结果）
+# 文档 §5.1 / §6.1 的路径按 6.1 编写，与 4.5 存在不一致，以下为实测值。
+assets:
+  scenes:
+    room_debug:
+      path: /Isaac/Environments/Simple_Room/simple_room.usd
+      purpose: 机器人和传感器联调
+      phase: 第一阶段
+      verified: true
+    office_nav:
+      path: /Isaac/Environments/Office/office.usd
+      purpose: 目标识别、房间导航和语言地标任务
+      phase: 第一阶段
+      verified: false  # 未列入当前演示资产范围
+    warehouse_nav:
+      path: /Isaac/Environments/Simple_Warehouse/warehouse_multiple_shelves.usd
+      purpose: 货架通道与动态避障
+      phase: 第一阶段
+      verified: true
+    warehouse_search:
+      path: /Isaac/Environments/Simple_Warehouse/warehouse_multiple_shelves.usd
+      purpose: 已知地图上的主动搜索，目标初始被堆垛遮挡
+      phase: active_search_demo
+    warehouse_complex:
+      path: /Isaac/Environments/Simple_Warehouse/warehouse_multiple_shelves.usd
+      purpose: 复杂仓库展示（叉车、托盘、料箱、堆垛与绕行通道）
+      phase: scene_demo
+      verified: true
+      verification_scope: static_geometry_physics_rays_and_camera_tour
+      preview_report: outputs/runs/scenes/warehouse_complex_20261124/result.json
+    warehouse_revisit:
+      path: /Isaac/Environments/Simple_Warehouse/warehouse_multiple_shelves.usd
+      config: configs/scenes/demos/warehouse_revisit.yaml
+      purpose: 叉车横穿后回访同一辆蓝色小车
+      phase: final_demo_scene
+    warehouse_detour:
+      path: /Isaac/Environments/Simple_Warehouse/warehouse_multiple_shelves.usd
+      config: configs/scenes/demos/warehouse_detour.yaml
+      purpose: 主通道持续封闭与侧路绕行
+      phase: final_demo_scene
+    warehouse_semantic:
+      path: /Isaac/Environments/Simple_Warehouse/warehouse_multiple_shelves.usd
+      purpose: 独立颜色目标定位验证（目标由 configs/scenes/warehouse_semantic.yaml 装配）
+      phase: 语义感知原型
+      verified: true
+    warehouse_full:
+      path: /Isaac/Environments/Simple_Warehouse/full_warehouse.usd
+      purpose: 后续复杂场景测试
+      phase: 后续
+      verified: false  # 未列入当前演示资产范围
+    hospital_test:
+      path: /Isaac/Environments/Hospital/hospital.usd
+      purpose: 后续跨布局泛化测试
+      phase: 后续
+      verified: false  # 未列入当前演示资产范围
+  robots:
+    jetbot:
+      # ⚠️ 2026-10-02 更换资产：原 Jetbot/jetbot.usd 存在运动学缺陷
+      #（全轮同速下轮速跟踪 114%、自发偏航 -0.611°；对照实验见 constraints
+      # 的 jetbot_usd_asset_defect）。改用同厂同型号的 aws_robomaker_jetbot，
+      # 实测轮速跟踪 100.1%、自发偏航 -0.082°，且车轮碰撞体为圆柱。
+      # 仍然符合文档 §2.1「官方 JetBot USD 资产」的要求。
+      path: /Isaac/Robots/Jetbot/aws_robomaker_jetbot.usd
+      verified: true
+      previous: /Isaac/Robots/Jetbot/jetbot.usd   # 有缺陷，勿回退
+      correction: >
+        文档 §6.1 写作 /Isaac/Robots/NVIDIA/Jetbot/jetbot.usd，
+        该路径在 4.5 下返回 404（不存在 NVIDIA/ 层级）。
+        此外 2026-10-02 起本项目改用 aws_robomaker_jetbot.usd，
+        需同步修订文档 §6.1。
+
+# ---------------------------------------------------------------- ROS2
+ros:
+  distro: humble
+  install_root: .runtime/ros/root/opt/ros/humble
+  installed: true
+  env_configured: true
+  activate: source setup.bash
+  available_now: [tf2_tools, robot_state_publisher, teleop_twist_keyboard, nav2_bringup, slam_toolbox, robot_localization]
+  missing_for_p2: []
+
+# ---------------------------------------------------------------- 学习
+learning:
+  isaac_lab:
+    installed: true
+    install_root: .runtime/IsaacLab
+    tag: v2.0.2
+    commit: b5fa0eb031a2413c182eeb54fa3a9295e8fd867c
+    package_version: "0.34.9"
+  training_python_env: .venv-isaaclab
+  python_version: "3.10.12"
+  rsl_rl: "2.1.1"
+  torch: "2.7.1+cu128"
+  torchvision: "0.22.1+cu128"
+  numpy: "1.26.4"
+  cuda: "12.8"
+  note: 训练进程在 Kit 启动前加载支持 sm_120 的 PyTorch，覆盖 Isaac Lab 的 torch 2.5.1 依赖声明。保留仿真器自带的部署环境。
+  jetbot_v3:
+    config: configs/learning/jetbot_ppo_v3.yaml
+    launcher: scripts/isaaclab_python.sh
+    offline_install: scripts/install_isaaclab_v3.sh
+    assets_manifest: .runtime/assets/SHA256SUMS.training
+    benchmark: outputs/training/jetbot_ppo/v3_headless_20261222.csv
+    headless: true
+    policy_version: 3
+    actuation_version: 2
+    depth: {source: TiledCamera, width: 128, height: 96, period_steps: 2}
+    scan: {source: analytic, rays: 360, sectors: 36, period_steps: 2}
+    deployment:
+      command: bash scripts/run_vlm_dual.sh --v3 --headless
+      checkpoint: outputs/training/jetbot_ppo/20261222_102912_804011_train/model_2700.pt
+      policy: outputs/training/jetbot_ppo/v3_2700_deploy/exported/policy.pt
+      policy_sha256: ad7e75d0f8ffa2a003994825df9cddff4211e1695b6c2d64427df9aa304924f3
+      inference_device: cpu
+      sensors: [rtx_lidar, static_occupancy_map, robot_distance_to_image_plane]
+      verified_run: api_v3_2700_20261222_115941_97235
+      default: false
+
+# ---------------------------------------------------------------- 资源
+disk:
+  project_root: .
+  available_before_setup_gib: 253
+  note: 仿真器、ROS、选定场景资产及缓存放在 .runtime 下。
+
+# 历史实验的约束，硬件相关项目需按新机另行验证
+constraints:
+  - id: no_cuda_mempool
+    severity: 高
+    detail: >
+      vGPU 设备报告 "mempool not supported"，Warp 警告：
+      "Support for CUDA memory pools was not detected... prevents memory
+      allocations in CUDA graphs and may result in poor performance."
+      nvidia_uvm 模块与 /dev/nvidia-uvm 均正常，属 vGPU 层限制，虚拟机内无法解除。
+    impact: §10 强化学习训练吞吐会低于同型号裸卡，并行环境数必须实测后再定
+  - id: asset_paths_absolute
+    severity: 中
+    detail: >
+      保存的项目场景以绝对路径引用资产根
+      (.runtime/assets/...)。迁移机器或改动资产根会导致场景失联。
+    impact: 换机部署时需重建场景或统一资产根路径
+  - id: articulation_must_register_to_scene
+    severity: 高
+    detail: >
+      手工 new 出来的 Articulation 不归 World 管理，world.reset() 不会恢复其
+      关节状态与位姿。实测表现：重置后位姿残留 0.108 m、get_joint_velocities()
+      返回 None、连续回合重置不干净。
+      必须用 world.scene.add(art) 注册。§12.1 要求连续 10 次回合重置干净，
+      §10 的 RL 训练更是每回合都要重置，这条是硬约束。
+    impact: 所有创建 articulation 的代码；已在 sim/robot_factory.py 固化
+  - id: joint_velocity_readout_residual
+    severity: 中
+    detail: >
+      零指令下关节速度读数会残留约 0.25 rad/s 且不随时间衰减，但累计关节转角
+      180 步仅 0.018 rad（约 1°）—— 轮子实际已停。这是求解器残差，不是真实运动。
+    impact: >
+      判断"是否停稳 / 是否沿用旧动作"必须看累计关节转角，
+      不能只看 get_joint_velocities() 读数。已在 sim/robot_factory.py 的
+      is_stopped() 中处理。
+
+  - id: orchestrator_breaks_rtx_lidar
+    severity: 高
+    detail: >
+      rep.orchestrator.step() 会**永久破坏** RTX 激光管线：调用之后激光再也不
+      出数据，且后续改用纯 app.update() 也无法恢复（实测三阶段对照：
+      仅 app.update() → range 626 点；加入 orchestrator.step() → 0 点；
+      再退回仅 app.update() → 仍为 0 点）。
+    impact: 联合采集时由时间线和 app.update() 驱动，避免调用 orchestrator.step()。
+  - id: headless_camera_no_output
+    severity: 高
+    detail: >
+      此前的 vGPU 上无窗口相机曾返回空数组。2026-12-21 在当前 NVIDIA GPU
+      移除 DISPLAY 与 WAYLAND_DISPLAY 后使用 headless=True、app.update()，
+      Simple Room 中 RGB、深度及 RTX 激光均通过几何检查，扫描覆盖 359.5°。
+      彻底移除默认视口会导致 PhysX UI 找不到 Viewport，传感器无数据。
+    impact: 保留视口对象，运动前检查 RGB、深度、激光与启用的录像相机。
+    validation_log: .runtime/logs/sensors-h1.log
+    deployment_sensor_check: outputs/runs/sensors/verify_result.json
+  - id: sensor_prim_has_xform_ops
+    severity: 中
+    detail: >
+      IsaacSensorCreateRtxLidar 建出的 prim 已带
+      xformOp:translate / orient / scale。再调 AddTranslateOp() 会报"已存在"，
+      加 rotateXYZ 则与四元数 orient 冲突（USD 不允许混用）。
+      另外 config_file_name 只能写型号名（如 RPLIDAR_S2E），
+      带子目录或 .json 后缀会导致加载器去找 xxx.json.json。
+    impact: 已在 sim/sensor_setup.py 中处理
+  - id: lidar_needs_spinup_and_accumulation
+    severity: 中
+    detail: >
+      旋转式激光需要约 1 秒仿真时间才出首个扫描帧，约 3 秒后数据才稳定；
+      且单帧只含约 60°（10Hz 旋转，一帧约 1/6 圈），必须跨帧累积才能得到
+      完整一周。深度 annotator 也需若干帧才填充。
+    impact: 取数前需预热足够帧数并做扫描累积，见 scripts/verify_sensors.py
+  - id: camera_optics_unit_is_tenth_scene_unit
+    severity: 高
+    detail: >
+      USD 相机 prim 的 focalLength / horizontalAperture 属性以**场景单位的 1/10**
+      计，Camera 类读写时都除以 10（见 camera_view.py 的 get_focal_lengths）。
+      直接往 prim 写 0.75，类读出来是 0.075 —— 差 10 倍。
+      曾据此配置 focal=0.75，实际生效 0.075，孔径也没设成功
+      （用 USD 默认 20.955 → 读回 2.0955），水平 FOV 实际 171.8° 而非以为的 114.7°。
+      由此产生约 36 px 投影偏差；因偏差与位姿设置方法无关
+      （手写 xformOp 与 set_local_pose 结果相同），一度被误判为相机安装角问题，
+      并据此做了抬升与俯仰扫描 —— 整个排查方向是错的，根因只是单位。
+    impact: >
+      sim/sensor_setup.py 改用 Camera 的 set_focal_length / set_horizontal_aperture
+      （类内部自己做 ×10），并在设置后**读回校验**，不一致直接抛错。
+
+  - id: camera_view_matrix_differs_from_render
+    severity: 高
+    detail: >
+      Camera.get_intrinsics_matrix() 是**对的**，但 camera.get_view_matrix_ros()
+      **不可用** —— 它取自 prim 的 xform，而 set_local_pose(camera_axes="world")
+      写进 prim 的朝向与渲染实际光轴**差约 90° 偏航**：
+      prim 的 -Z 读出来是 (0, -0.966, -0.257)（朝机器人右侧），
+      而渲染画面明明是朝正前方的。两者都用，投影结果完全错误。
+    consequence: >
+      用类报的 view 矩阵做投影，实测偏差 132 px。
+      更糟的是这个错误很难察觉：u 方向往往还能对上（因为偏航误差
+      在正前方附近影响小），只有 v 明显不对，容易误判成"焦距不对"。
+    rule: >
+      投影一律走 sim/sensor_setup.SensorRig.project_world_to_image()，
+      它用 get_camera_pose() 按 **camera.yaml 的安装参数**（平移 + 偏航 + 俯仰）
+      和 base_link 的实际世界位姿构造位姿，不碰 prim 的朝向。
+      实测残差 9.9 px（u 完全吻合，v 差 9.9 px）。
+    impact: 已实现；scripts/verify_sensors.py 的投影自检以此为准
+
+  - id: fixedcuboid_bbox_differs_from_render
+    severity: 高
+    detail: >
+      **FixedCuboid 的包围盒尺寸与渲染出来的尺寸不一致。**
+      实测：scale=0.5 → BBoxCache 报棱长 0.2500 m，但渲染出来的方块
+      在画面里对应的棱长约 0.49 m（约 2 倍）。
+      即 FixedCuboid 的实际棱长 = scale²（包围盒口径），而渲染口径不同。
+    consequence: >
+      这个坑造成了本项目中代价最大的一次误判：
+      用 FixedCuboid 当标尺测相机焦距，得到"类报 fx 偏小 2.222 倍"，
+      并把这个错误的 render_scale=2.222 写进了配置和投影代码，
+      使投影预测的物体比实际大 2.2 倍、视觉定位全错。
+      之后用无歧义标尺（UsdGeom.Sphere + 自发光材质）重测才发现：
+      类报 fx=229.06，横向差分实测 237.5、球直径实测 233 —— 类报内参根本没问题。
+      同一问题还在 scripts/verify_sensors.py 里表现为"投影预测包围盒 34 px、
+      渲染实测 76 px"，一度被当成相机标定问题。
+    rule: >
+      凡是要用"物体已知尺寸"做标定或验证的场合，
+      **不要用 FixedCuboid**：改用 UsdGeom.Cube + size 属性（棱长无歧义），
+      或用 UsdGeom.Sphere（轮廓质心恰为球心投影，且不受姿态影响）。
+      标记物还应配**自发光材质** —— 普通 displayColor 的渲染亮度随光照
+      变化极大（同一标记物近处最大色差 65、远处 132），固定阈值检测不稳。
+    impact: >
+      标定脚本 scripts/calibrate_camera.py 已改用球体 + 自发光；
+      camera.yaml 里错误的 render_scale 已撤销
+
+  - id: camera_marker_needs_sphere_for_calibration
+    severity: 中
+    detail: >
+      用**立方体**做相机标定时，轮廓质心 ≠ 立方体中心的投影：
+      立方体偏离光轴时会多露出一个侧面，把质心拽偏，且偏移量随位置变化。
+      实测等间距横向移动（ΔX=0.2 m）得到的 Δu 是 30.6 / 81.0 / 71.1（应相等），
+      这种非线性会让 DLT 完全失效（RANSAC 只认 8/36 内点，K 退化成
+      fx=8.9 且带巨大斜切）。换成球体后同条件 Δu 恒为 -34.3，线性良好。
+    rule: 相机标定的标记物用球体。
+    impact: scripts/calibrate_camera.py 已改用球体
+
+  - id: camera_pitch_sign_inverted
+    severity: 高
+    detail: >
+      set_local_pose(camera_axes="world") 里绕 +Y 转 φ 把 +X 映射到
+      (cos φ, 0, -sin φ)，要朝下看需 φ > 0。
+      即「pitch_deg = -15（下俯）」对应的旋转角是 **+15**，φ = -pitch_deg。
+      曾写成 φ = pitch_deg，结果相机不是下俯 15° 而是**上仰 15°**
+      （读 prim 变换确认：配置 -15° 时 prim 光轴为 +15.1°）。
+      这个符号错误让"相机要不要抬高"的整轮讨论建立在错误画面上。
+    impact: >
+      sim/sensor_setup.py 已改为 φ = -pitch_deg，并加了**读回校验**：
+      从 prim 世界变换取光轴算仰角，与 pitch_deg 相差超 2° 直接抛错。
+      修正后箱子成像从 v=292 移到 v=166（下俯时地平线上移），方向正确。
+
+  - id: ros_subprocess_needs_clean_pythonpath
+    severity: 高
+    detail: >
+      从 Isaac Sim 进程里拉起 ROS2 CLI 子进程前，必须
+      `unset PYTHONPATH PYTHONHOME PYTHONNOUSERSITE`。
+      Isaac 注入的 PYTHONPATH 含 isaacsim/kit/python/lib/python3.10/site-packages，
+      会盖住系统 site-packages，使 `ros2 launch` 的 CLI 扩展找不到 lark
+      （ModuleNotFoundError: No module named 'lark'），launch 直接退出。
+      症状是 `KeyError: 'launch'`，与真正的错误无关，极易误判。
+      `ros2 run` 不需要 lark，所以只用 run 时不会暴露这个问题。
+    impact: scripts/verify_localization.py 的 launch_localization() 已处理
+
+  - id: nav2_lifecycle_manager_discovery_race
+    severity: 高
+    detail: >
+      nav2_bringup 在 autostart:=true 时，lifecycle manager 会在 DDS 发现完成
+      **之前**就去 configure 各节点，且一次失败就放弃、不重试 ——
+      实测启动后 **0.8 ms** 就报 "Failed to change state for node: map_server"，
+      而 map_server 本身完全正常（地图能加载，手动 configure 返回成功）。
+    rule: >
+      用 autostart:=false 启动，等约 12 秒让发现完成，再调用
+      /lifecycle_manager_localization/manage_nodes（nav2_msgs/srv/ManageLifecycleNodes，
+      command=STARTUP）手动触发。
+    impact: scripts/verify_localization.py 已处理
+
+  - id: nav2_params_file_drops_yaml_filename
+    severity: 中
+    detail: >
+      给 nav2_bringup 的 localization_launch 传了 params_file 之后，
+      launch 对 map_server 的 yaml_filename 注入会失效，map_server 在
+      configure 阶段以 "parameter 'yaml_filename' is not initialized" 挂掉。
+      不给 params_file（用 Nav2 默认参数）时反而是好的 —— 所以这个坑只在
+      使用自定义参数时出现。
+    rule: 运行时生成参数文件，把地图绝对路径直接写进 map_server.ros__parameters。
+    impact: scripts/verify_localization.py 的 build_params() 已处理
+
+  - id: bridge_does_not_autopublish
+    severity: 中
+    detail: >
+      构造 Ros2Bridge **不会**自动发布任何东西，必须在每个仿真步显式调用
+      bridge.publish(sim_t)（以及 bridge.spin_once() 处理订阅）。
+      漏掉的话节点和话题都正常存在，但一条消息都不发，
+      AMCL/SLAM 收不到 /scan、/tf、/clock，表现为"节点全在但毫无反应"。
+    impact: 已在 scripts/verify_localization.py 中处理
+
+  - id: sim_clock_must_lag_tf_timestamps
+    severity: 高
+    status: 已修复（2026-10-03）
+    detail: >
+      **仿真里 /clock 必须比 /tf 的时间戳略微落后**，不能完全同步。
+      原因：Nav2 等节点查 TF 时会带 transform_tolerance（costmap 默认 0.3 s）
+      向前看，即查 `now() + tolerance`。此前桥接把 /clock 与 /tf 用**同一个
+      sim_time** 发，最新 TF 恰好只到 now()，于是 `now()+tolerance` 永远落空。
+      实测（在自己的节点里按 Nav2 的方式查）：
+        [最新]      ✅
+        [now()]     ✅
+        [now()+0.3] ❌ ExtrapolationException:
+                    Requested time 3.433 but the latest data is at 3.133
+      左边这个错误在 Nav2 侧表现为 controller_server 报
+      "Could not find a connection between 'odom' and 'base_link' —
+       they are not part of the same tree"，**症状与根因完全不像**，
+      极难从报错猜到是时间戳问题。
+      真实系统里时钟天然落后于最新传感器数据，所以有余量；仿真里必须显式造出来。
+    rule: >
+      Ros2Bridge 加 clock_lag_s 参数（默认 0，不影响其它脚本），
+      Nav2 场景下设 0.5 s（要大于所有节点的 transform_tolerance）。
+      排查时注意：`tf2_echo` 查的是"最新可用"变换（等效墙钟 time 0），
+      它成功**不能**说明 Nav2 能成功 —— 必须按 `now()+tolerance` 查才算数。
+    impact: sim/ros2_bridge.py 已加 clock_lag_s；scripts/run_nav2.py 设 0.5
+
+  - id: nav_launch_excludes_map_server
+    severity: 中
+    detail: >
+      nav2_bringup 的 navigation_launch.py **不含** map_server（它只起规划/控制/
+      行为/导航那一套）。不自己起的话全局代价地图的 static_layer 一直报
+      "Can't update static costmap layer, no map received"、边界停在默认值，
+      规划器算不出路径，机器人一步不动。
+      该警告是 WARN 级、又混在大量 TF 超时里，很容易漏看。
+    rule: 单独拉起 map_server 并手动 configure/activate（不用 AMCL 时）。
+    impact: scripts/run_nav2.py 已处理
+
+  - id: nav2_lifecycle_manager_interferes
+    severity: 中
+    detail: >
+      Nav2 自带的 lifecycle manager 即使传了 autostart:=false，实测仍会在启动后
+      约 1.7 s 自行发起一次 bringup，且每次都在**不同的**节点上因发现竞态失败，
+      把状态搅乱（一部分 active、一部分 unconfigured），之后手动 CONFIGURE 会
+      撞上 "No transition matching 1 found for current state active"。
+      另外它的 bond 也让日志更难读。
+    rule: >
+      既然状态转换由脚本自己逐个做，直接 `pkill -x lifecycle_manager`
+      （注意用 -x 精确匹配进程名；`pkill -f` 会连自己执行命令的 shell 一起杀掉）。
+      杀掉之后 7 个节点一次全绿。
+    impact: scripts/run_nav2.py 已处理
+
+  - id: stale_ros_nodes_poison_runs
+    severity: 高
+    status: 已修复（2026-10-03）
+    detail: >
+      **上一轮运行残留的 ROS 节点会毒化后续所有运行**，而且症状完全指不到这里。
+      实测发现残留过**两整套** Nav2 栈（同名节点各 2 个）+ 2 个 map_server。
+      同名节点在同一 ROS 域里互斗的后果：
+        - 服务名（/planner_server/change_state）与 action 名（navigate_to_pose）
+          全部歧义 —— 状态转换可能发给 A、目标被 B 接受、结果从 C 返回，
+          日志表现为满屏 "unknown goal response, ignoring" /
+          "unknown result response, ignoring"
+        - 代价地图与 TF 互相干扰
+        - 表现为一堆互不相干、每次都不一样的失败，看起来像"环境不稳定"
+      残留来源：脚本里几条提前 `return 1` 的路径跳过了子进程清理，
+      加上一次段错误把进程直接带走。
+    rule: >
+      依赖 ROS 子进程的脚本**必须在启动前先清理残留**，且所有退出路径
+      （包括提前 return 与异常）都要保证回收子进程。
+      清理时 `pkill -x 名字` 可能因进程名截断匹配不上，`pkill -f 模式`
+      又会连自己执行命令的 shell 一起杀掉 —— 老老实实按 PID 杀
+      （ps + awk 取 pid）。本项目用 scripts/run_nav2.py 的 kill_stale_nav()。
+    impact: >
+      scripts/run_nav2.py 已加 kill_stale_nav()。清理后：
+      七个节点 configure/activate 一次全绿（此前每次都有节点失败），
+      两个目标点均导航成功（终点误差 0.199 m / 0.196 m，状态 SUCCEEDED）。
+
+  - id: cuboid_scale_is_squared
+    severity: 中
+    detail: >
+      Isaac Sim 的 FixedCuboid / DynamicCuboid：**实际边长 = scale²**。
+      实测 scale 0.1→边长 0.01、1.2→1.44、0.5→0.25。
+      传 scale=0.5 想要 0.5m 的箱子，实际得到 0.25m。
+    impact: 所有放置测试物/障碍物的代码应传 scale=sqrt(期望边长)
+  - id: world_reset_keeps_prims
+    severity: 中
+    detail: >
+      world.reset() 只复位物理状态与位姿，**不会删除后来添加的 prim**。
+      多测试项连续跑时，前一项放置的障碍物会留在场景里挡住后一项
+      （实测通道测试的机器人撞上了上一项留下的墙，两次都停在同一点）。
+    impact: 测试之间必须显式 RemovePrim，且清理后仍需 world.reset() 复位位姿
+
+  - id: joint_position_wraps
+    severity: 中
+    detail: >
+      旋转关节的位置读数会绕回。做里程计差分时若直接相减，
+      绕回处会得到一个巨大的假增量 —— 实测圆弧测试中车轮转 4.9 圈，
+      直接相减导致偏航误差高达 157°。增量必须归一化到 [-π, π]。
+    impact: 已在 sim/odometry.py 中处理；任何用关节位置差分的代码都要注意
+
+  - id: imu_needs_rigid_body_ancestor
+    severity: 高
+    detail: >
+      IMU 必须挂在**刚体**（rigid body）之下。它从物理引擎读刚体运动状态，
+      挂在普通 Xform 下读数恒为全零且不报错。实测同一场景三个挂点：
+      /World/Robot/chassis/imu → |acc|=9.81 正确；
+      /World/Robot/imu → 0；/World/imu → 0。
+      另需经 world.scene.add() 注册（同 articulation 一类问题）。
+    impact: 已在 configs/sensors/imu.yaml 与 sim/sensor_setup.py 中处理
+
+  - id: jetbot_usd_asset_defect
+    severity: 高
+    status: 已定位，已通过换资产规避
+    detail: >
+      **/Isaac/Robots/Jetbot/jetbot.usd 这份资产本身有缺陷**：全轮同速指令下
+      轮速跟踪率 114%（应为 100%），车体自发偏航 -0.611°（应为 0）。
+      经机器人对照实验定位 —— 同一物理场景、同一测试代码下：
+        jetbot.usd             轮速 114.0%/114.7%  偏航 -0.611°  ← 异常
+        aws_robomaker_jetbot  轮速 100.1%/100.1%  偏航 -0.082°  ← 正常
+        carter_v1             轮速 100.0%/100.0%  偏航 +0.024°  ← 正常
+      即：物理场景、PhysX 配置、驱动参数均无问题，是这一份资产的问题。
+    ruled_out:
+      - 驱动增益（damping 174.53 → 1000，指标逐位不变）
+      - 左右驱动参数不对称（两关节参数逐项相同）
+      - 无接触时轮速跟踪精确 100.0%、零波动 → 关节与驱动结构正常
+      - 上层导航/里程计代码、yaw 计算（与官方库吻合到 1e-5 度）、符号映射
+    consequence: >
+      该缺陷导致后续所有依赖底盘精度的结论失效：
+      轮式里程计"6% 偏航尺度误差"、SLAM 地图弥散（4 条线/2.8m）、
+      IMU 融合对比 —— 这些都是在缺陷资产上取得的，**不能作为机器人真实特性**。
+    action: 已改用 aws_robomaker_jetbot.usd，并重做标定与基线
+    repro: scripts/diag_chassis.py（仪表化复现）；对照实验见 outputs/runs/chassis/
+
+  - id: simple_room_floor_at_negative_z
+    severity: 高
+    status: 已实测确认
+    detail: >
+      **Simple Room 的地板在 z = -0.7696，不是 z = 0。**
+      场景原点处的桌子 table_low_327/table_low 占 z ∈ [-0.770, +0.010]，
+      桌面高出地板 0.78 m（是正常高度的桌子）。
+      即：房间整体位于 z=0 平面之下，z=0 并不对应地面。
+    consequence: >
+      该约定不理解时会产生一连串看似无关的误判，本项目中已实际发生：
+        - 误判"机器人掉到地板下面"（其实它正站在地板上）
+        - 误判"激光扫不到测试物"（测试物被按 z=0 摆在了机器人上方 0.8 m）
+        - 误判"相机被车体遮挡"（部分由此引起）
+        - 误判原点处是"矮桌"（实为 0.78 m 的正常桌）
+      根因都是把世界 z 当成了"离地高度"。
+    rule: >
+      任何与"高度/地面"有关的计算都必须以**实测的场景地板高度**为基准，
+      不要假设 z=0 是地面。放置测试物应相对**机器人实际位姿**摆放
+      （XY 与 Z 都是），而不是相对世界原点。
+    impact: 已在 scripts/verify_sensors.py 与 verify_collision.py 中处理
+
+  - id: simple_room_interior_smaller_than_bounds
+    severity: 中
+    status: 已实测确认
+    detail: >
+      Simple Room 的**外包围盒**是 10.000 × 10.011 m
+      （x∈[-5.000, 5.000]，y∈[-4.832, 5.180]，实测自 /World/Environment），
+      但**内墙**只有 **8.90 × 8.15 m**
+      （x∈[-4.44, 4.46]，y∈[-3.31, 4.84]）—— 差值来自墙体厚度约 0.55 m。
+      交叉验证：机器人静止在 (0,1) 时激光最远 5.89 m，
+      按内墙算到墙角 √(4.44²+3.84²) = 5.87 m ✓。
+    consequence: >
+      拿"10 × 10 m"当室内可用尺寸会低估建图/导航的边界。
+      本项目已实际踩到：旧 SLAM 基线地图 9.75 × 9.80 m 看似"接近房间尺寸"，
+      其实那多出来的部分是**重影甩到墙外**造成的，不是真实几何；
+      换资产后地图 8.90 × 8.15 m 与内墙完全对齐，才是正确的。
+    rule: >
+      涉及建图覆盖率、导航边界、通行宽度时，用**内墙 8.90 × 8.15 m**，
+      不要用外包围盒的 10 × 10。判断地图质量要看"墙线是否单线"，
+      而不是"地图尺寸是否接近 10 × 10"。
+    impact: 已在 README 的 SLAM 基线段落与 configs/navigation/slam_toolbox.yaml 中记录
+
+  - id: local_costmap_window_too_small_misses_dynamic_obstacles
+    date: 2026-10-29
+    symptom: >
+      机器人卡在原地，controller_server 刷屏 "detected collision ahead"（226 次），
+      随后 "Controller patience exceeded" → "Goal failed"。
+    cause: >
+      local_costmap 滚动窗口只有 4×4 m、inflation_radius 0.15 m。
+      机器人半径 0.27 m，等于只剩约 2 m 反应距离；横穿障碍 0.35 m/s
+      进入视野时已经来不及避让。
+    fix: >
+      局部 8×8 m + inflation 0.30 m；全局 inflation 0.45 m；
+      RPP allow_reversing=true。通道宽 7 m，膨胀后仍余量充足。
+    lesson: >
+      场景通道越宽，局部窗口越该放大 —— 窗口按"反应时间×相对速度"定，
+      不按机器人尺寸定。
+
+  - id: kinematic_obstacle_penetration_shoves_robot
+    date: 2026-10-29
+    symptom: >
+      与运动学障碍接触后机器人姿态剧烈摆动（yaw 一度 17°→123°→165°），
+      之后无法恢复导航。
+    cause: >
+      KinematicObstacle 的位姿是时间的纯函数，不会被推走；接触时物理求解器
+      只能把穿透量全部转成对**机器人**的冲量。
+    fix: >
+      靠避障而不是靠碰撞兜底 —— 把局部代价图放大让机器人提前绕开（同上一条）。
+    lesson: >
+      运动学障碍适合"轨迹可复现"的测试，但它没有质量、也不守恒动量，
+      一旦发生接触，后果比动力学物体严重得多。
+
+  - id: world_step_plus_app_update_double_steps
+    severity: 高
+    date: 2026-10-29
+    detail: >
+      world.step() 与 app.update() **各自**都会让物理前进一个 physics_dt。
+      在一个循环里两个都调，机器人就以 2 倍指令速度运动，而 sim_t 只加一次。
+      实测（指令 0.2 m/s × 6 s，应走 1.200 m）：
+        只 world.step()          -> 1.195 m（0.996×）
+        world.step()+app.update()-> 2.403 m（2.002×）
+    symptom: >
+      Nav2 以为车是 0.25 m/s、实际 0.5 m/s：刹车距离与碰撞预测全差一倍，
+      表现为径直撞穿动态障碍、到点前过冲、停在离目标 0.2 m 处。
+    fix: >
+      每条循环只能有一条推进路径。run_nav2_warehouse.py / run_nav2.py /
+      make_obstacle_video.py 已改为只调 rig.update(sim_app=app)。
+      仅需物理不需要出图时才用 world.step()。
+    impact: >
+      SensorRig.update() 的 docstring 里那张"渲染矩阵"只讲了相机/激光，
+      没讲**物理步进**；这一条是它的第三个坑。
+    detect: >
+      给固定线速度直行 6 s，比较世界位移与 v*T。比值 ≈2 即为本问题。
+
+  - id: usd_colors_are_linear_not_srgb
+    severity: 中
+    date: 2026-10-29
+    detail: >
+      USD 的颜色属性（displayColor / UsdPreviewSurface 的 diffuseColor、
+      emissiveColor）按**线性**解释，而配置里写的是 sRGB 十六进制。
+      直接填 sRGB 分量会把颜色系统性地提亮、降饱和：
+      #eb6834 (0.922,0.408,0.204) 显示成 (247,171,125) 的米色。
+    symptom: >
+      动态障碍在录像里和仓库的纸箱一个色，分不清哪个是会动的物体。
+    fix: >
+      sim/dynamic_obstacle.py 增加 _srgb_to_linear()，
+      所有写入 USD 的颜色先转线性。
+
+# ---------------------------------------------------------------- 运行验证记录
+p0_results:
+  date: "2026-09-28"
+  script: scripts/smoke_test.py
+  status: passed            # 6/6 步通过
+  scene_saved: assets/scenes/room_debug.usd
+  jetbot_measured:          # §6.1 要求：数值从实际资产读取
+    joints: [left_wheel_joint, right_wheel_joint]   # ⚠️ 旧资产；换资产后为 *_wheel_hinge
+    joint_type: PhysicsRevoluteJoint
+    rigid_bodies: [chassis, left_wheel, right_wheel]
+    mass_api_total_kg: 2.5
+    caveat: >
+      仅统计带显式 MassAPI 的 prim；由密度推导质量未计入。
+      P1 需用 Articulation API 复核，并标定轮距 b 与轮半径 r（§6.2）。
+  physics_dt_s: 0.016667    # 120 步 → 仿真时间 2.033 s，即默认 60 Hz
+
+# ---------------------------------------------------------------- P1 进度
+p1_progress:
+  drive_calibration:
+    date: "2026-10-02"
+    script: scripts/calibrate_drive.py
+    status: passed
+    params_file: configs/robots/jetbot.yaml   # 轮半径/轮距/符号映射等实测值
+    superseded: ⚠️ 本小节数值属于有缺陷的旧资产，已被 asset_switch_20261002 取代
+    verified:
+      - 静止、直行、左转、右转、原地旋转、停止、重置（§6.2 七项）
+      - 空指令归零（§6.2）
+      - 连续 10 次回合重置无重复机器人（§12.1 第 8 条）
+    remaining:
+      - JetBot 质量用 Articulation API 复核（冒烟测试的 2.5 kg 只统计了显式 MassAPI）
+      - 碰撞测试（§12.1 第 6 条：静态障碍不可穿过）
+      - 场景构建流程剩余步骤（§5.2：碰撞几何、出生点穿透、语义地标）
+      - 三个场景的"关闭后重新打开"验证（§12.1 第 1 条）
+  sensors:
+    date: "2026-10-02"
+    asset: aws_robomaker_jetbot（换资产后重新挂载并验证）
+    script: scripts/verify_sensors.py
+    status: passed
+    mounts:
+      camera: /World/Robot/base_link/rgbd_camera   translate=[0.115, 0.0, 0.130] pitch=-15°
+      lidar:  /World/Robot/base_link/lidar_2d      translate=[0.0, -0.0058, 0.200]
+      imu:    /World/Robot/base_link/imu           translate=[0.0, 0.0, 0.0]
+    mount_note: >
+      资产自带的 camera_joint/lidar_joint 安装点位于车体网格内部，
+      直接用会被自身车体遮挡，故均外移。实测稳定后整车相对 base_link
+      的包络为 x[-0.070,+0.068] y[±0.060] z[0,+0.157]，
+      相机与激光均已在此之外。
+    camera_pose_method: >
+      用 Camera 类自带的 set_local_pose(..., camera_axes="world")。
+      该约定为 (+Z up, +X forward)，与 base_link 一致，故单位四元数
+      即"光轴朝 +X、上方朝 +Z"。此前手工构造 Gf.Matrix4d +
+      xformOp:transform 的写法引出了一连串问题（Gf 构造是列主序导致
+      存进去是转置、ClearXformOpOrder 与 Camera 类冲突报找不到 xform op、
+      orient op 要求双精度而传了单精度），已全部弃用。
+    verified:
+      - RGB 640×480 uint8 有实际图像内容
+      - dtype 正确
+      - 深度与场景几何误差 0.1136 m（容差 0.15）
+      - 激光与场景几何误差 0.1357 m（容差 0.15）
+      - 全周覆盖 359.5°
+      - 无自遮挡（0.20 m 内无返回）
+      - 深度与激光交叉印证自洽
+    known_issues:
+      - id: projection_residual_offset
+        detail: >
+          verify_sensors.py 的投影公式与实际渲染位置有约 34 px 的残余
+          角差（对应约 8.6°）。**不影响判定** —— 深度检验已改为在 RGB
+          中定位目标实际像素再采样，测的是"深度是否反映场景几何"本身。
+          该偏差作为 ⚠️ 提示记录，未判失败。
+      - id: camera_low_and_dark
+        detail: >
+          相机安装点离地仅约 13 cm、下俯 15°，画面下部约 30% 因近处地面
+          以掠射角入画而几乎无光照。物理合理，但 §8 目标识别前建议抬高相机。
+  collision:
+    date: "2026-10-02"
+    script: scripts/verify_collision.py
+    status: passed
+    scene: bare-ground（仅地面 + 测试障碍；不用 Simple Room，原因见 scene_findings）
+    verified:
+      - 稳定落地：静止 30 秒漂移 0.00000 m，最大倾角 0.317°（§12.1 第 2 条）
+      - 静态障碍不可穿过：机器人前缘距墙 0.1034 m 处停住，未穿透（§12.1 第 6 条）
+      - 窄通道可通行：0.45 m 宽通道成功穿过，全程未碰壁（§12.1 第 6 条）
+    measured_limits:
+      min_passable_corridor_m: 0.5
+      note: >
+        二分实测：全宽 0.44 m 撞壁打转、0.50 m 通过、0.56 m 通过。
+        机器人直线行驶本身有约 0.089 m 横向漂移，余量不足即失败。
+        §7.3 步骤 4 调整 Nav2 footprint 与膨胀半径时应以本值为准。
+      collision_hull_beyond_chassis_m: 0.10
+      note2: >
+        底盘包围盒之外还有约 0.10 m 的碰撞包络（脚轮 caster 球），
+        机器人会提前停住。footprint 不能只按底盘包围盒算。
+    scene_findings:
+      - id: simple_room_origin_blocked
+        detail: >
+          两点实测结论（2026-10-02 更正）：
+          (1) **Simple Room 的地板在 z = -0.7696，不是 z = 0。**
+              此前多处按 z=0 推理，导致"机器人掉到地板下""激光扫不到
+              测试物""相机被车体挡住"等一连串误判，实际都是高度基准错误。
+          (2) 原点处的 /World/Environment/table_low_327/table_low 占据
+              z ∈ [-0.770, +0.010]，桌面高出地板 0.78 m，是**正常高度的
+              桌子**（此前误记为"矮桌"）。机器人在原点出生会被它卡死
+              （实测前进 0.666 m 即停）。
+          §5.2 步骤 4 要求检查出生点穿透，本项即该检查的结果。
+        action: jetbot.yaml 的 spawn_translate 已改为实测净空点 [0.0, 1.0, 0.05]
+
+  odometry:
+    date: "2026-10-02"
+    script: scripts/verify_odometry.py
+    status: passed
+    config: configs/sensors/odometry.yaml
+    module: sim/odometry.py
+    type: 轮式（左右轮转角差分 + 差速正运动学，中点积分）
+    verified:
+      - "直行：真值 0.9984 m vs 里程计 0.9991 m，线位移尺度因子 1.0007"
+      - "原地旋转：角位移尺度因子 1.0551 → 偏航尺度误差 5.5%"
+      - "圆弧：位置误差 0.0772 m，偏航误差 9.7°"
+      - "多段路径：4.014 m 路程累积偏差 0.2591 m → 漂移率 6.45%"
+    characterization: >
+      线位移尺度几乎无误差（0.07%），角位移存在 5.5% 系统性偏差，
+      来源是转弯时车轮打滑。这是真实轮式里程计的典型特征，
+      也是 SLAM 建图弯曲的根因，构成后续 IMU 融合要解决的基线问题。
+    not_compensated: >
+      刻意不做比例补偿 —— 补偿等于把待验证的问题提前消掉，
+      会使 SLAM 效果验证与 IMU 融合对比同时失去意义。
+
+  imu:
+    date: "2026-10-02"
+    script: scripts/verify_imu.py
+    status: passed
+    config: configs/sensors/imu.yaml
+    module: sim/imu.py
+    mount: /World/Robot/base_link/imu（车体原点；换资产后由 chassis 改为 base_link）
+    rate_hz: 60          # 受物理频率约束
+    verified:
+      - "静止：加速度模长 9.8100 m/s²（重力），陀螺零偏 0.0000 °/s"
+      - "原地旋转：IMU 误差 2.479° vs 轮式里程计 9.186°（改善 73%）"
+      - "圆弧：IMU 误差 1.178° vs 轮式里程计 9.711°（改善 88%）"
+      - "多段路径：IMU 误差 13.084° vs 轮式里程计 21.511°（改善 39%）"
+    conclusion: >
+      IMU 有效修正了轮式里程计 5.5% 的偏航尺度误差，验证了加装 IMU 的动机。
+      但长路径下 IMU 仍有残余漂移（多段路径 13.1°），单独使用同样不够。
+      两者短板互补：里程计线位移准、角位移有偏；IMU 角位移准、长时漂移。
+      **这构成了做融合的直接依据** —— 融合后应同时得到可靠的线位移与角位移。
+    next: IMU + 轮式里程计融合（EKF 或加权），并对比融合前后
+
+
+  ros2_bridge:
+    date: "2026-10-02"
+    script: scripts/run_sim_ros2.py
+    module: sim/ros2_bridge.py
+    status: passed
+    approach: >
+      纯 Python rclpy 实现（Isaac Sim 自带 Python 可用 rclpy，实测 ROS_DISTRO=humble，
+      nav_msgs/sensor_msgs/tf2_msgs 均可导入），未使用 OmniGraph。
+      这样能完全控制发布内容 —— 尤其是必须发布本项目自算的轮式里程计而非仿真真值。
+    interfaces:
+      - "发布 /clock /scan /odom /tf /imu/data"
+      - "订阅 /cmd_vel"
+    verified:
+      - "话题全部在线：/clock /cmd_vel /imu/data /odom /scan /tf"
+      - "scan 发布率 9.96 Hz（480 次 / 48.2 s 仿真时间），符合 §6.3 的 10–20 Hz"
+      - "闭环控制：发 /cmd_vel 前进 0.3 m/s，机器人实际前进 1.41 m，/odom 同步更新"
+      - "横向漂移 0.04 m 与里程计实测漂移率（3.6 m 漂 0.089 m）自洽"
+    design_decision: >
+      **刻意不使用 IsaacComputeOdometry**（官方示例的做法）。那是仿真真值位姿，
+      无噪声无漂移，喂给 SLAM 会让建图永远完美、整个 M1 验证失去意义。
+      §7.1 也要求此类用法必须标记 oracle_localization=true。
+      本模块发布的是 sim/odometry.py 由轮子转角推算、带 5.5% 偏航尺度误差的结果。
+    caveats:
+      - "场景较重，仿真运行约 0.6 倍实时；ROS 侧需用仿真时钟（use_sim_time）"
+      - "历史实验使用窗口模式。无头模式的传感器复测见 headless_camera_no_output。"
+      - "odom 的 twist 速度字段暂未填充，需时可由相邻帧位姿差分补上"
+
+
+  slam_baseline:
+    date: "2026-10-02"
+    script: scripts/run_slam.py
+    config: configs/navigation/slam_toolbox.yaml
+    tag: baseline              # 纯轮式里程计（未融合 IMU）
+    status: ⚠️ 已作废（2026-10-02）
+    superseded_reason: >
+      该基线建立在有缺陷的 jetbot.usd 上。当时把地图弥散归因于
+      "轮式里程计 5.5% 偏航尺度误差"，但换资产后里程计漂移率降至 0.18%，
+      说明主因是资产缺陷而非里程计特性。**不可作为 M1 的对比基准，须重跑。**
+    setup: >
+      SLAM Toolbox (async, Ceres) + 10Hz RPLIDAR S2E + 带 5.5% 偏航尺度误差的
+      轮式里程计。机器人按 1.5 m 方形轨迹自主巡游 4 段（脚本巡游保证后续
+      融合对比走同一条轨迹）。
+    result:
+      map_size: 9.75×9.80 m（Simple Room 实际 10×10 m）
+      occupied_cells: 3042
+      wall_lines: 4.0          # 同一面墙被画成的线条数（理想 1.0）
+      wall_spread_m: 2.8       # 最外侧两条线间距
+    conclusion: >
+      **地图出现明显弥散**：同一面墙在地图上被重复画了 4 遍，最外侧相差 2.8 m。
+      这是轮式里程计 5.5% 偏航尺度误差经 4 次转弯累积（约 20°）后的直接后果，
+      与 scripts/verify_odometry.py 的实测数据自洽。
+      该结果构成 M1 的待改善基线 —— 后续 IMU 融合即以此为对比对象。
+    metric_note: >
+      评价指标为"同一面墙被画成的线条数"：真实墙体只有一面，建图正确时
+      地图上该区域每行只有 1 段连续占用格；漂移会让不同圈次的观测落在不同
+      位置，叠成多条平行线。指标定义见 scripts/run_slam.py 的 wall_line_count。
+    artifacts:
+      - outputs/maps/baseline.pgm / .yaml / .png
+      - outputs/runs/slam/baseline.json
+
+  asset_switch_20261002:
+    date: "2026-10-02"
+    action: 由 jetbot.usd 更换为 aws_robomaker_jetbot.usd
+    reason: 原资产存在运动学缺陷（见 constraints 的 jetbot_usd_asset_defect）
+    new_params:
+      joints: [left_wheel_hinge, right_wheel_hinge]
+      wheel_radius_m: 0.029988
+      wheel_separation_m: 0.110750
+      wheel_width_m: 0.008000
+      wheel_collision: Cylinder        # 原资产为 Sphere
+      rigid_bodies: 6                  # base_footprint/base_link/camera_link/lidar_link/两轮
+    builtin_mounts:                    # 新资产自带安装点，传感器装配应优先复用
+      camera: /World/Robot/base_link/camera_joint  localPos=(0.065, 0.0, 0.0857)
+      lidar:  /World/Robot/base_link/lidar_joint   localPos=(0.0, -0.0058, 0.127)
+    impact:
+      drive_calibration: 已重做，全部通过（符号无需翻转）
+      odometry: 已重测，见下方对比
+    superseded: >
+      以下旧结论均基于缺陷资产，**不可作为机器人特性引用**：
+      p1_progress.drive_calibration（旧值 r=0.033624 b=0.113900）、
+      p1_progress.odometry（6.16% 角位移误差）、
+      p1_progress.slam_baseline（4 条线/2.8m）、
+      p1_progress.imu（融合改善 82.7% —— 那个"改善"是在修正资产缺陷）
+    odometry_before_after:
+      metric: 多段路径（4 段直行 + 4 次闭环转弯，路程约 4 m）
+      before: {asset: jetbot.usd,          pos_err_m: 0.2591, yaw_err_deg: 21.509, drift_pct: 6.45}
+      after:  {asset: aws_robomaker_jetbot, pos_err_m: 0.0072, yaw_err_deg: 0.214, drift_pct: 0.18}
+      yaw_scale: {before: 1.0551, after: 0.9984}
+    followup:
+      - 传感器装配需按新资产的安装点重做（camera_joint / lidar_joint 已内置）
+      - SLAM 基线需重跑（旧基线基于缺陷资产）
+      - IMU 融合的必要性需重新评估：里程计已接近理想，融合的收益不再来自"修正 6% 偏差"
+
+# ---------------------------------------------------------------- 待定项
+open_questions:
+  - 团队人数与周期
+  - 是否将 Isaac Sim 由 4.5.0-rc.36 换为 4.5 正式版（做基线更稳妥）
+
+# 语义感知基线实际依赖（2026-11-10 经 Isaac 自带 Python 查询）
+semantic_perception:
+  interpreter: .runtime/isaacsim/python.sh
+  numpy: "1.26.0"
+  opencv: "4.9.0"
+  detector: controlled_color_marker_baseline
+  config: configs/perception/color_baseline.yaml
+  scene_config: configs/scenes/warehouse_semantic.yaml
+  navigation_entry: scripts/run_nav2_warehouse.py --semantic-color <color>
+  navigation_render_mode: windowed_app_update_camera_and_lidar
+  validation: outputs/runs/semantic/semantic_verified/result.json
+  note: 系统 Python 的 NumPy 2 与旧 OpenCV ABI 不兼容，全量测试使用 Isaac 自带解释器。
+
+vlm_default:
+  backend: api
+  model: gpt-4o-mini
+  controller: ppo_v2
+  dual_navigation:
+    entry: scripts/run_vlm_dual.sh
+    headless_by_default: true
+    renderer: PathTracing
+    samples_per_pixel_per_frame: 4
+    max_bounces: 2
+    recording: [1280, 480, 20]
+    report: outputs/runs/navigation/api_v2_20261221_231715_59388.json
+    video: outputs/videos/api_v2_20261221_231715_59388.mp4
+    peak_process_mib_sampled: 4123
+
+# 本地 Qwen 版本和测试结论按运行环境提供。
+vlm_weights:
+  installed: false
+  model_id: Qwen/Qwen3-VL-4B-Instruct
+  provider: ModelScope
+  config: configs/models/qwen3vl4b.yaml
+  local_dir: models/Qwen3-VL-4B-Instruct
+  dtype: bfloat16
+  verified_on_original_machine: true
+  inference_tested_on_original_machine: true
+
+vlm_environment:
+  installed: false
+  interpreter: .venv-vlm/bin/python
+  torch: "2.8.0+cu128"
+  torchvision: "0.23.0+cu128"
+  transformers: "4.57.6"
+  accelerate: "1.15.0"
+  qwen_vl_utils: "0.0.14"
+  attention_backend: sdpa
+  verified_on_original_machine: "2026-11-11"
+  result: outputs/runs/vlm/environment_check.json
+  simulation_coexistence_tested: true
+
+  coexistence_scope: stationary_warehouse_rgbd_rtx_lidar_no_nav2
+  coexistence_report: outputs/runs/vlm/coexistence_grounding/result.json
+  grounding_report: outputs/runs/vlm/coexistence_grounding/grounding_evaluation.json
+
+  language_navigation_entry: scripts/run_language_navigation.py
+  language_navigation_report: outputs/runs/navigation/language_acceptance_summary.json
+  language_navigation_scope: single_color_box_approach_and_stop
+
+active_search_demo:
+  scope: known_map_active_search_with_task_local_memory
+  entry: scripts/run_active_search_demo.sh
+  scene_config: configs/scenes/warehouse_search.yaml
+  result: outputs/runs/navigation/active_search_20261124_first.json
+  verified: true
+  observations: 3
+  search_navigation_legs: 2
+  map_source: static_scene_geometry_baked_on_existing_warehouse_map
+  long_term_memory: false
